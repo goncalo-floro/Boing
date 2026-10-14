@@ -47,11 +47,10 @@ class Jogo:
             highest = Plataforma(next_x, next_y)
             self.platforms.append(highest)
 
-    def update(self, dt: float, move_direction: int) -> None:
+    def update(self, dt: float) -> None:
         if self.ball.dead:
             return
 
-        self.ball.x += move_direction * PLAYER_SPEED * dt
         self.ball.x = max(
             self.ball.radius,
             min(WORLD_WIDTH - self.ball.radius, self.ball.x),

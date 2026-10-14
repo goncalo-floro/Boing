@@ -6,6 +6,7 @@ from desenho import (
     desenhar_plataforma,
     limpar_ecra,
 )
+from input_handler import InputHandler
 from jogo import Jogo, WORLD_HEIGHT, WORLD_WIDTH
 
 
@@ -19,35 +20,40 @@ class EnginePygame:
         pygame.display.set_caption("Bola Saltitante")
         self.clock = pygame.time.Clock()
         self.font = pygame.font.Font(None, 32)
-        self.jogo = Jogo()
         self.running = True
+        self.new_game()
+
+    def new_game(self) -> None:
+        self.jogo = Jogo()
+        self.input_handler = InputHandler(self.jogo.ball, self)
 
     def run(self) -> None:
         while self.running:
             dt = min(self.clock.tick(FPS) / 1000, 0.033)
-            self._process_events()
-            self.jogo.update(dt, self._get_move_direction())
+            self._process_events(dt)
+            self._process_input(dt)
+            self.jogo.update(dt)
             self._draw()
             pygame.display.flip()
 
         pygame.quit()
 
-    def _process_events(self) -> None:
+    def _process_events(self, dt: float) -> None:
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
-                self.running = False
+                self.input_handler.handle_input("quit").execute(dt)
             elif event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
-                    self.running = False
-                elif event.key == pygame.K_r and self.jogo.ball.dead:
-                    self.jogo = Jogo()
+                    self.input_handler.handle_input("quit").execute(dt)
+                elif event.key == pygame.K_r:
+                    self.input_handler.handle_input("restart").execute(dt)
 
-    @staticmethod
-    def _get_move_direction() -> int:
+    def _process_input(self, dt: float) -> None:
         keys = pygame.key.get_pressed()
-        return int(keys[pygame.K_RIGHT] or keys[pygame.K_d]) - int(
-            keys[pygame.K_LEFT] or keys[pygame.K_a]
-        )
+        if keys[pygame.K_LEFT] or keys[pygame.K_a]:
+            self.input_handler.handle_input("left").execute(dt)
+        if keys[pygame.K_RIGHT] or keys[pygame.K_d]:
+            self.input_handler.handle_input("right").execute(dt)
 
     def _draw(self) -> None:
         limpar_ecra(self.screen)
