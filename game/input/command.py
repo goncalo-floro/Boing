@@ -1,4 +1,4 @@
-from jogo import PLAYER_SPEED
+from game.core.jogo import PLAYER_SPEED
 
 
 class Command:

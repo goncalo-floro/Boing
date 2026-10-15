@@ -1,7 +1,7 @@
 import random
 
-from bola import Bola
-from plataforma import PLATFORM_WIDTH, Plataforma
+from game.entities.bola import Bola
+from game.entities.plataforma import PLATFORM_WIDTH, Plataforma
 
 
 WORLD_WIDTH = 800

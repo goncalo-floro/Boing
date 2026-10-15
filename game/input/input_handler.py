@@ -1,4 +1,4 @@
-from command import Left, Quit, Restart, Right
+from game.input.command import Left, Quit, Restart, Right
 
 
 MAX_PLAYERS = 4

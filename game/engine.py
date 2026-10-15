@@ -1,14 +1,14 @@
 import pygame
 from pygame._sdl2 import controller
 
-from desenho import (
+from game.rendering.desenho import (
     desenhar_bola,
     desenhar_interface,
     desenhar_plataforma,
     limpar_ecra,
 )
-from input_handler import InputHandler
-from jogo import Jogo, WORLD_HEIGHT, WORLD_WIDTH
+from game.input.input_handler import InputHandler
+from game.core.jogo import Jogo, WORLD_HEIGHT, WORLD_WIDTH
 
 
 FPS = 60
