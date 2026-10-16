@@ -1,7 +1,7 @@
 import random
 
-from bola import Bola
-from plataforma import PLATFORM_WIDTH, Plataforma
+from game.entities.bola import Bola
+from game.entities.plataforma import PLATFORM_WIDTH, Plataforma
 
 
 WORLD_WIDTH = 800
@@ -47,11 +47,10 @@ class Jogo:
             highest = Plataforma(next_x, next_y)
             self.platforms.append(highest)
 
-    def update(self, dt: float, move_direction: int) -> None:
+    def update(self, dt: float) -> None:
         if self.ball.dead:
             return
 
-        self.ball.x += move_direction * PLAYER_SPEED * dt
         self.ball.x = max(
             self.ball.radius,
             min(WORLD_WIDTH - self.ball.radius, self.ball.x),

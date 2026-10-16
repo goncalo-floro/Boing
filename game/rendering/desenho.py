@@ -1,7 +1,7 @@
 import pygame
 
-from bola import Bola
-from plataforma import Plataforma
+from game.entities.bola import Bola
+from game.entities.plataforma import Plataforma
 
 
 BACKGROUND = (22, 27, 43)

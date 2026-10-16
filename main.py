@@ -1,4 +1,4 @@
-from engine import EnginePygame
+from game.engine import EnginePygame
 
 
 def main() -> None:
