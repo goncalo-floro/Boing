@@ -1,7 +1,7 @@
 import pygame
 
 from game.entities.bola import Bola
-from game.entities.plataforma import Plataforma
+from game.entities.plataforma import PLAYER_COLORS, Plataforma
 
 
 BACKGROUND = (22, 27, 43)
@@ -22,12 +22,6 @@ def desenhar_plataforma(
             platform.width,
             platform.height,
         )
-        colors = (
-            (83, 210, 153),
-            (91, 166, 255),
-            (224, 120, 255),
-            (255, 116, 116),
-        )
         players = [
             index for index in range(4) if platform.player_mask & (1 << index)
         ]
@@ -39,7 +33,7 @@ def desenhar_plataforma(
             )
             pygame.draw.rect(
                 screen,
-                colors[player],
+                PLAYER_COLORS[player],
                 pygame.Rect(
                     left,
                     platform_rect.top,
@@ -56,7 +50,7 @@ def desenhar_bola(
 ) -> None:
     pygame.draw.circle(
         screen,
-        (255, 190, 76),
+        ball.color,
         (round(ball.x), round(ball.y)),
         ball.radius,
     )

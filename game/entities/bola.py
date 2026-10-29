@@ -12,11 +12,13 @@ class Bola:
         y: float,
         jump_height: float = 155.0,
         radius: int = BALL_RADIUS,
+        color: tuple[int, int, int] = (255, 190, 76),
     ) -> None:
         self.x = x
         self.y = y
         self.jump_height = jump_height
         self.radius = radius
+        self.color = color
         self.dead = False
         self.won = False
         self.velocity_y = 0.0

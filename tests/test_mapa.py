@@ -2,7 +2,7 @@ import unittest
 
 from game.core.mapa import ler_mapa
 from game.core.jogo import Jogo, WORLD_HEIGHT, WORLD_WIDTH
-from game.entities.plataforma import Plataforma
+from game.entities.plataforma import PLAYER_COLORS, Plataforma
 
 
 class LerMapaTests(unittest.TestCase):
@@ -88,6 +88,19 @@ class JogoTests(unittest.TestCase):
         jogo = Jogo()
 
         self.assertEqual(len(jogo.balls), 2)
+
+    def test_player_colors_match_platform_colors(self) -> None:
+        jogo = Jogo()
+
+        for player, ball in enumerate(jogo.balls):
+            player_bit = 1 << player
+            self.assertEqual(ball.color, PLAYER_COLORS[player])
+            self.assertTrue(
+                any(
+                    platform.player_mask & player_bit
+                    for platform in jogo.platforms
+                )
+            )
 
 
 if __name__ == "__main__":

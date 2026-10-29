@@ -1,5 +1,6 @@
 from game.core.mapa import ler_mapa
 from game.entities.bola import BALL_RADIUS, Bola
+from game.entities.plataforma import PLAYER_COLORS
 
 
 WORLD_WIDTH = 800
@@ -61,6 +62,7 @@ class Jogo:
             ball = Bola(
                 plataforma_inicial.x + plataforma_inicial.width / 2,
                 plataforma_inicial.y - BALL_RADIUS,
+                color=PLAYER_COLORS[player],
             )
             ball.jump()
             self.balls.append(ball)
