@@ -14,50 +14,74 @@ def limpar_ecra(screen: pygame.Surface) -> None:
 def desenhar_plataforma(
     screen: pygame.Surface,
     platform: Plataforma,
-    camera_y: float,
 ) -> None:
     if not platform.destroyed:
         platform_rect = pygame.Rect(
             round(platform.x),
-            round(platform.y - camera_y),
+            round(platform.y),
             platform.width,
             platform.height,
         )
-        pygame.draw.rect(
-            screen,
+        colors = (
             (83, 210, 153),
-            platform_rect,
-            border_radius=7,
+            (91, 166, 255),
+            (224, 120, 255),
+            (255, 116, 116),
         )
+        players = [
+            index for index in range(4) if platform.player_mask & (1 << index)
+        ]
+        for segment, player in enumerate(players):
+            left = platform_rect.left + platform_rect.width * segment // len(players)
+            right = (
+                platform_rect.left
+                + platform_rect.width * (segment + 1) // len(players)
+            )
+            pygame.draw.rect(
+                screen,
+                colors[player],
+                pygame.Rect(
+                    left,
+                    platform_rect.top,
+                    right - left,
+                    platform_rect.height,
+                ),
+                border_radius=7,
+            )
 
 
 def desenhar_bola(
     screen: pygame.Surface,
     ball: Bola,
-    camera_y: float,
 ) -> None:
     pygame.draw.circle(
         screen,
         (255, 190, 76),
-        (round(ball.x), round(ball.y - camera_y)),
+        (round(ball.x), round(ball.y)),
         ball.radius,
     )
 
 
 def desenhar_interface(
     screen: pygame.Surface,
-    score: int,
-    dead: bool,
+    balls: list[Bola],
+    finished: bool,
+    won: bool,
     font: pygame.font.Font,
 ) -> None:
-    screen.blit(font.render(f"Altura: {score}", True, (240, 243, 250)), (16, 16))
+    for player, ball in enumerate(balls, start=1):
+        if ball.dead or ball.won:
+            text = f"Jogador {player}: {'chegou!' if ball.won else 'morreu!'}"
+            color = (120, 240, 170) if ball.won else (255, 130, 130)
+            screen.blit(font.render(text, True, color), (16, 16 + (player - 1) * 32))
 
-    if dead:
-        message = font.render(
-            "Fim de jogo - carrega R para recomeçar",
-            True,
-            (255, 255, 255),
+    if finished:
+        text = (
+            "Nível concluído - carrega R para recomeçar"
+            if won
+            else "Fim de jogo - carrega R para recomeçar"
         )
+        message = font.render(text, True, (255, 255, 255))
         screen.blit(
             message,
             message.get_rect(

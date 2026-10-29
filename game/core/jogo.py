@@ -1,91 +1,106 @@
-import random
-
-from game.entities.bola import Bola
-from game.entities.plataforma import PLATFORM_WIDTH, Plataforma
+from game.core.mapa import ler_mapa
+from game.entities.bola import BALL_RADIUS, Bola
 
 
 WORLD_WIDTH = 800
 WORLD_HEIGHT = 600
 PLAYER_SPEED = 380.0
-PLATFORM_GAP = 105
+MAP_CELL_WIDTH = 80
+MAP_CELL_HEIGHT = 65
+MAP_OFFSET_Y = 60
+MAP_PLATFORM_INSET = 6
+PLAYER_COUNT = 2
+
+# Cada célula é uma máscara: bit 0 = jogador 1, bit 1 = jogador 2, etc.
+MAPA = (
+    (0, 0, 0, 0, 0, 0, 0, 0, 0, 3),
+    (0, 0, 0, 0, 0, 0, 0, 3, 3, 0),
+    (0, 0, 0, 0, 0, 3, 3, 0, 0, 0),
+    (0, 0, 0, 0, 3, 0, 0, 0, 0, 0),
+    (0, 0, 0, 3, 0, 0, 0, 0, 0, 0),
+    (0, 0, 3, 0, 0, 0, 0, 0, 0, 0),
+    (0, 2, 0, 0, 0, 0, 0, 0, 0, 0),
+    (3, 1, 0, 0, 0, 0, 0, 0, 0, 0),
+)
 
 
 class Jogo:
     def __init__(self) -> None:
-        self.ball = Bola(WORLD_WIDTH / 2, WORLD_HEIGHT - 145)
-        self.camera_y = 0.0
-        self.score = 0
-        self.platforms: list[Plataforma] = []
-        self._create_platforms()
-        self.ball.jump()
+        self.platforms = ler_mapa(
+            MAPA,
+            MAP_CELL_WIDTH,
+            MAP_CELL_HEIGHT,
+            deslocamento_y=MAP_OFFSET_Y,
+            margem_plataforma=MAP_PLATFORM_INSET,
+        )
+        altura_inicial = max(platform.y for platform in self.platforms)
+        plataformas_iniciais = sorted(
+            (
+                platform
+                for platform in self.platforms
+                if platform.y == altura_inicial
+            ),
+            key=lambda platform: platform.x,
+        )
+        self.balls: list[Bola] = []
+        for player in range(PLAYER_COUNT):
+            player_bit = 1 << player
+            plataformas_do_jogador = [
+                platform
+                for platform in plataformas_iniciais
+                if platform.player_mask & player_bit
+            ]
+            if not plataformas_do_jogador:
+                raise ValueError(
+                    f"O mapa não tem plataforma inicial para o jogador {player + 1}."
+                )
 
-    def _create_platforms(self) -> None:
-        starting_y = WORLD_HEIGHT - 100
-        starting_x = WORLD_WIDTH / 2 - PLATFORM_WIDTH / 2
-        self.platforms.append(Plataforma(starting_x, starting_y, 180))
-
-        previous_x = starting_x
-        platform_y = starting_y
-        for _ in range(7):
-            platform_y -= PLATFORM_GAP
-            shift = random.randint(-190, 190)
-            next_x = max(0, min(WORLD_WIDTH - PLATFORM_WIDTH, previous_x + shift))
-            self.platforms.append(Plataforma(next_x, platform_y))
-            previous_x = next_x
-
-    def _add_platforms_above_camera(self) -> None:
-        highest = min(self.platforms, key=lambda platform: platform.y)
-        while highest.y > self.camera_y - PLATFORM_GAP:
-            next_y = highest.y - PLATFORM_GAP
-            next_x = max(
-                0,
-                min(
-                    WORLD_WIDTH - PLATFORM_WIDTH,
-                    highest.x + random.randint(-190, 190),
-                ),
+            plataforma_inicial = plataformas_do_jogador[
+                min(player, len(plataformas_do_jogador) - 1)
+            ]
+            ball = Bola(
+                plataforma_inicial.x + plataforma_inicial.width / 2,
+                plataforma_inicial.y - BALL_RADIUS,
             )
-            highest = Plataforma(next_x, next_y)
-            self.platforms.append(highest)
+            ball.jump()
+            self.balls.append(ball)
+
+        self.ball = self.balls[0]
+        self.finished = False
+        self.won = False
 
     def update(self, dt: float) -> None:
-        if self.ball.dead:
+        if self.finished:
             return
 
-        self.ball.x = max(
-            self.ball.radius,
-            min(WORLD_WIDTH - self.ball.radius, self.ball.x),
-        )
+        for player, ball in enumerate(self.balls):
+            if ball.dead or ball.won:
+                continue
 
-        old_bottom = self.ball.y + self.ball.radius
-        self.ball.update(dt)
-        new_bottom = self.ball.y + self.ball.radius
+            ball.x = max(ball.radius, ball.x)
 
-        if self.ball.velocity_y > 0:
-            for platform in self.platforms:
-                if (
-                    not platform.destroyed
-                    and old_bottom <= platform.y
-                    and new_bottom >= platform.y
-                    and self.ball.x + self.ball.radius > platform.x
-                    and self.ball.x - self.ball.radius
-                    < platform.x + platform.width
-                ):
-                    platform.destroyed = True
-                    self.ball.y = platform.y - self.ball.radius
-                    self.ball.jump()
-                    break
+            old_bottom = ball.y + ball.radius
+            ball.update(dt)
+            new_bottom = ball.y + ball.radius
 
-        self.camera_y = min(
-            self.camera_y,
-            self.ball.y - WORLD_HEIGHT * 0.4,
-        )
-        self.score = max(self.score, round(-self.camera_y))
-        self.platforms = [
-            platform
-            for platform in self.platforms
-            if platform.y < self.camera_y + WORLD_HEIGHT + PLATFORM_GAP
-        ]
-        self._add_platforms_above_camera()
+            if ball.velocity_y > 0:
+                player_bit = 1 << player
+                for platform in self.platforms:
+                    if (
+                        platform.player_mask & player_bit
+                        and old_bottom <= platform.y
+                        and new_bottom >= platform.y
+                        and ball.x + ball.radius > platform.x
+                        and ball.x - ball.radius < platform.x + platform.width
+                    ):
+                        ball.y = platform.y - ball.radius
+                        ball.jump()
+                        break
 
-        if self.ball.y - self.camera_y > WORLD_HEIGHT + self.ball.radius:
-            self.ball.dead = True
+            if ball.x >= WORLD_WIDTH - ball.radius:
+                ball.won = True
+            elif ball.y - ball.radius > WORLD_HEIGHT:
+                ball.dead = True
+
+        self.finished = all(ball.dead or ball.won for ball in self.balls)
+        self.won = self.finished and any(ball.won for ball in self.balls)

@@ -46,5 +46,5 @@ class Restart(Command):
         self.receiver = receiver
 
     def execute(self, dt):
-        if self.receiver.jogo.ball.dead:
+        if self.receiver.jogo.finished:
             self.receiver.new_game()
