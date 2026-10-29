@@ -57,7 +57,24 @@ class JogoTests(unittest.TestCase):
 
         self.assertTrue(jogo.ball.dead)
 
-    def test_map_mask_three_supports_both_players(self) -> None:
+    def test_touching_shared_platform_removes_only_touching_player(self) -> None:
+        jogo = Jogo()
+        common_platform = next(
+            platform for platform in jogo.platforms if platform.player_mask == 3
+        )
+        ball = jogo.balls[0]
+        ball.x = common_platform.x + common_platform.width / 2
+        ball.y = common_platform.y - ball.radius - 1
+        ball.velocity_y = 100
+        jogo.balls[1].dead = True
+
+        jogo.update(0.02)
+
+        self.assertLess(ball.velocity_y, 0)
+        self.assertEqual(common_platform.player_mask, 2)
+        self.assertFalse(common_platform.destroyed)
+
+    def test_both_players_touching_shared_platform_remove_both_bits(self) -> None:
         jogo = Jogo()
         common_platform = next(
             platform for platform in jogo.platforms if platform.player_mask == 3
@@ -70,6 +87,24 @@ class JogoTests(unittest.TestCase):
         jogo.update(0.02)
 
         self.assertTrue(all(ball.velocity_y < 0 for ball in jogo.balls))
+        self.assertEqual(common_platform.player_mask, 0)
+        self.assertTrue(common_platform.destroyed)
+
+    def test_broken_platform_cannot_bounce_a_player_again(self) -> None:
+        jogo = Jogo()
+        platform = next(
+            platform for platform in jogo.platforms if platform.player_mask == 3
+        )
+        platform.destroyed = True
+        jogo.balls[0].dead = True
+        ball = jogo.balls[1]
+        ball.x = platform.x + platform.width / 2
+        ball.y = platform.y - ball.radius - 1
+        ball.velocity_y = 100
+
+        jogo.update(0.02)
+
+        self.assertGreater(ball.velocity_y, 0)
 
     def test_player_two_falls_through_player_one_platform(self) -> None:
         jogo = Jogo()

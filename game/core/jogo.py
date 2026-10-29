@@ -75,6 +75,9 @@ class Jogo:
         if self.finished:
             return
 
+        plataformas_ativas = tuple(
+            platform for platform in self.platforms if not platform.destroyed
+        )
         for player, ball in enumerate(self.balls):
             if ball.dead or ball.won:
                 continue
@@ -87,7 +90,7 @@ class Jogo:
 
             if ball.velocity_y > 0:
                 player_bit = 1 << player
-                for platform in self.platforms:
+                for platform in plataformas_ativas:
                     if (
                         platform.player_mask & player_bit
                         and old_bottom <= platform.y
@@ -95,6 +98,8 @@ class Jogo:
                         and ball.x + ball.radius > platform.x
                         and ball.x - ball.radius < platform.x + platform.width
                     ):
+                        platform.player_mask &= ~player_bit
+                        platform.destroyed = platform.player_mask == 0
                         ball.y = platform.y - ball.radius
                         ball.jump()
                         break
