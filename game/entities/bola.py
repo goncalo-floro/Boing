@@ -18,7 +18,6 @@ class Bola:
         self.jump_height = jump_height
         self.radius = radius
         self.dead = False
-        self.won = False
         self.velocity_y = 0.0
 
     def jump(self) -> None:
