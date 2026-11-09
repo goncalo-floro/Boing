@@ -1,4 +1,7 @@
 from collections.abc import Sequence
+from os import PathLike
+
+import pygame
 
 from game.entities.laser import Laser
 from game.entities.plataforma import Plataforma
@@ -9,6 +12,41 @@ SHARED_PLATFORM_CODE = 16
 VICTORY_CODE = 17
 LASER_CODE = 18
 MAX_CODE = max(VICTORY_CODE, LASER_CODE)
+
+# Cada píxel do BMP é uma célula do mapa. As cores têm de ser exatas:
+#   branco (255, 255, 255)      -> vazio
+#   azul   (0, 0, máscara * 17) -> plataforma dos jogadores da máscara (1-15)
+#   cinza  (128, 128, 128)      -> plataforma comum
+#   amarelo (255, 255, 0)       -> plataforma de vitória
+#   vermelho (255, 0, 0)        -> laser
+CORES_MAPA: dict[tuple[int, int, int], int] = {
+    (255, 255, 255): 0,
+    (128, 128, 128): SHARED_PLATFORM_CODE,
+    (255, 255, 0): VICTORY_CODE,
+    (255, 0, 0): LASER_CODE,
+    **{(0, 0, mascara * 17): mascara for mascara in range(1, 16)},
+}
+
+
+def carregar_mapa_bmp(caminho: str | PathLike[str]) -> list[list[int]]:
+    """Converte um ficheiro BMP numa grelha de códigos aceite por ler_mapa."""
+    imagem = pygame.image.load(caminho)
+    largura, altura = imagem.get_size()
+
+    dados = []
+    for linha in range(altura):
+        celulas = []
+        for coluna in range(largura):
+            r, g, b, *_ = imagem.get_at((coluna, linha))
+            try:
+                celulas.append(CORES_MAPA[(r, g, b)])
+            except KeyError:
+                raise ValueError(
+                    f"Cor desconhecida {(r, g, b)} no píxel ({coluna}, {linha}) "
+                    f"de {caminho}."
+                ) from None
+        dados.append(celulas)
+    return dados
 
 
 def ler_mapa(

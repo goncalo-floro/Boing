@@ -1,4 +1,6 @@
-from game.core.mapa import ler_mapa
+from pathlib import Path
+
+from game.core.mapa import carregar_mapa_bmp, ler_mapa
 from game.entities.bola import BALL_RADIUS, Bola
 from game.entities.laser import Laser
 from game.entities.plataforma import PLAYER_COLORS
@@ -14,23 +16,14 @@ MAP_OFFSET_Y = 60
 MAP_PLATFORM_INSET = 6
 PLAYER_COUNT = 1
 
-# 1-15 são máscaras dos jogadores; 16 é plataforma comum, 17 é vitória e 18 é laser.
-MAPA = (
-    (0, 0, 0, 0, 0, 0, 0, 0, 0, 17),
-    (0, 0, 0, 0, 0, 0, 0, 3, 3, 0),
-    (0, 0, 18, 0, 0, 3, 3, 0, 0, 0),
-    (0, 0, 0, 0, 3, 0, 0, 0, 0, 0),
-    (0, 0, 0, 3, 0, 0, 0, 0, 0, 0),
-    (0, 0, 3, 0, 0, 0, 0, 0, 0, 0),
-    (0, 3, 0, 0, 0, 0, 0, 0, 0, 0),
-    (16, 0, 0, 0, 0, 0, 0, 0, 0, 0),
-)
+# Cada píxel do BMP é uma célula; ver CORES_MAPA em game/core/mapa.py.
+MAPA_BMP = Path(__file__).resolve().parent.parent / "mapas" / "mapa1.bmp"
 
 
 class Jogo:
-    def __init__(self) -> None:
+    def __init__(self, caminho_mapa: str | Path = MAPA_BMP) -> None:
         self.platforms = ler_mapa(
-            MAPA,
+            carregar_mapa_bmp(caminho_mapa),
             MAP_CELL_WIDTH,
             MAP_CELL_HEIGHT,
             deslocamento_y=MAP_OFFSET_Y,
