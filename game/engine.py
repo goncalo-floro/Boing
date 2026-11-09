@@ -38,7 +38,7 @@ class EnginePygame:
 
     def new_game(self) -> None:
         self.jogo = Jogo()
-        self.input_handler = InputHandler(self.jogo.balls, self)
+        self.input_handler = InputHandler([self.jogo.ball], self)
 
     def run(self) -> None:
         while self.running:
@@ -104,13 +104,12 @@ class EnginePygame:
     def _draw(self) -> None:
         limpar_ecra(self.screen)
         for platform in self.jogo.platforms:
-            desenhar_plataforma(self.screen, platform, 0)
+            desenhar_plataforma(self.screen, platform, self.jogo.camera_y)
         for ball in self.jogo.balls:
-            desenhar_bola(self.screen, ball)
+            desenhar_bola(self.screen, ball, self.jogo.camera_y)
         desenhar_interface(
             self.screen,
-            self.jogo.balls,
-            self.jogo.finished,
-            self.jogo.won,
+            self.jogo.score,
+            self.jogo.ball.dead,
             self.font,
         )

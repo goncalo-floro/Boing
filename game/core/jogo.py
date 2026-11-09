@@ -1,7 +1,9 @@
+import random
+
 from game.core.mapa import ler_mapa
 from game.entities.bola import BALL_RADIUS, Bola
 from game.entities.laser import Laser
-from game.entities.plataforma import PLAYER_COLORS
+from game.entities.plataforma import PLAYER_COLORS, PLATFORM_WIDTH, Plataforma
 
 
 WORLD_WIDTH = 800
@@ -11,6 +13,7 @@ MAP_CELL_WIDTH = 80
 MAP_CELL_HEIGHT = 65
 MAP_OFFSET_Y = 60
 MAP_PLATFORM_INSET = 6
+PLATFORM_GAP = 105
 PLAYER_COUNT = 1
 
 # 1-15 são máscaras dos jogadores; 16 é plataforma comum e 17 é laser.
@@ -35,94 +38,95 @@ class Jogo:
             deslocamento_y=MAP_OFFSET_Y,
             margem_plataforma=MAP_PLATFORM_INSET,
         )
-        altura_inicial = max(platform.y for platform in self.platforms)
-        plataformas_iniciais = sorted(
-            (
-                platform
-                for platform in self.platforms
-                if platform.y == altura_inicial and not isinstance(platform, Laser)
-            ),
-            key=lambda platform: platform.x,
+        plataformas_iniciais = [
+            platform
+            for platform in self.platforms
+            if platform.shared and not isinstance(platform, Laser)
+        ]
+        if not plataformas_iniciais:
+            raise ValueError("O mapa não tem uma plataforma comum para iniciar.")
+
+        plataforma_inicial = max(plataformas_iniciais, key=lambda platform: platform.y)
+        self.ball = Bola(
+            plataforma_inicial.x + plataforma_inicial.width / 2,
+            plataforma_inicial.y - BALL_RADIUS,
+            color=PLAYER_COLORS[0],
         )
-        self.balls: list[Bola] = []
-        for player in range(PLAYER_COUNT):
-            player_bit = 1 << player
-            plataformas_do_jogador = [
-                platform
-                for platform in plataformas_iniciais
-                if platform.player_mask & player_bit
-            ]
-            if not plataformas_do_jogador:
-                raise ValueError(
-                    f"O mapa não tem plataforma inicial para o jogador {player + 1}."
-                )
+        self.balls = [self.ball]
+        self.camera_y = 0.0
+        self.score = 0
+        self.ball.jump()
+        self._add_platforms_above_camera()
 
-            plataforma_inicial = plataformas_do_jogador[
-                min(player, len(plataformas_do_jogador) - 1)
-            ]
-            ball = Bola(
-                plataforma_inicial.x + plataforma_inicial.width / 2,
-                plataforma_inicial.y - BALL_RADIUS,
-                color=PLAYER_COLORS[player],
+    def _add_platforms_above_camera(self) -> None:
+        highest = min(self.platforms, key=lambda platform: platform.y)
+        while highest.y > self.camera_y - PLATFORM_GAP:
+            next_y = highest.y - PLATFORM_GAP
+            next_x = max(
+                0,
+                min(
+                    WORLD_WIDTH - PLATFORM_WIDTH,
+                    highest.x + random.randint(-190, 190),
+                ),
             )
-            ball.jump()
-            self.balls.append(ball)
-
-        self.ball = self.balls[0]
-        self.finished = False
-        self.won = False
+            highest = Plataforma(next_x, next_y)
+            self.platforms.append(highest)
 
     def update(self, dt: float) -> None:
-        if self.finished:
+        if self.ball.dead:
             return
 
-        plataformas_ativas = tuple(
+        self.ball.x = max(
+            self.ball.radius,
+            min(WORLD_WIDTH - self.ball.radius, self.ball.x),
+        )
+
+        old_bottom = self.ball.y + self.ball.radius
+        self.ball.update(dt)
+        new_bottom = self.ball.y + self.ball.radius
+
+        active_platforms = tuple(
             platform for platform in self.platforms if not platform.destroyed
         )
-        for player, ball in enumerate(self.balls):
-            if ball.dead or ball.won:
-                continue
+        if self.ball.velocity_y > 0:
+            for platform in active_platforms:
+                if isinstance(platform, Laser):
+                    continue
+                if (
+                    platform.player_mask & 1
+                    and old_bottom <= platform.y
+                    and new_bottom >= platform.y
+                    and self.ball.x + self.ball.radius > platform.x
+                    and self.ball.x - self.ball.radius < platform.x + platform.width
+                ):
+                    if not platform.shared:
+                        platform.player_mask &= ~1
+                        platform.destroyed = platform.player_mask == 0
+                    self.ball.y = platform.y - self.ball.radius
+                    self.ball.jump()
+                    break
 
-            ball.x = max(ball.radius, ball.x)
+        if any(
+            isinstance(platform, Laser)
+            and self.ball.x + self.ball.radius >= platform.x
+            and self.ball.x - self.ball.radius <= platform.x + platform.width
+            and self.ball.y + self.ball.radius >= platform.y
+            and self.ball.y - self.ball.radius <= platform.y + platform.height
+            for platform in active_platforms
+        ):
+            self.ball.dead = True
 
-            old_bottom = ball.y + ball.radius
-            ball.update(dt)
-            new_bottom = ball.y + ball.radius
+        self.camera_y = min(
+            self.camera_y,
+            self.ball.y - WORLD_HEIGHT * 0.4,
+        )
+        self.score = max(self.score, round(-self.camera_y))
+        self.platforms = [
+            platform
+            for platform in self.platforms
+            if platform.y < self.camera_y + WORLD_HEIGHT + PLATFORM_GAP
+        ]
+        self._add_platforms_above_camera()
 
-            if ball.velocity_y > 0:
-                player_bit = 1 << player
-                for platform in plataformas_ativas:
-                    if isinstance(platform, Laser):
-                        continue
-                    if (
-                        platform.player_mask & player_bit
-                        and old_bottom <= platform.y
-                        and new_bottom >= platform.y
-                        and ball.x + ball.radius > platform.x
-                        and ball.x - ball.radius < platform.x + platform.width
-                    ):
-                        if not platform.shared:
-                            platform.player_mask &= ~player_bit
-                            platform.destroyed = platform.player_mask == 0
-                        ball.y = platform.y - ball.radius
-                        ball.jump()
-                        break
-
-            if any(
-                isinstance(platform, Laser)
-                and ball.x + ball.radius >= platform.x
-                and ball.x - ball.radius <= platform.x + platform.width
-                and ball.y + ball.radius >= platform.y
-                and ball.y - ball.radius <= platform.y + platform.height
-                for platform in plataformas_ativas
-            ):
-                ball.dead = True
-
-            if ball.x >= WORLD_WIDTH - ball.radius:
-                if not ball.dead:
-                    ball.won = True
-            elif ball.y - ball.radius > WORLD_HEIGHT:
-                ball.dead = True
-
-        self.finished = all(ball.dead or ball.won for ball in self.balls)
-        self.won = self.finished and any(ball.won for ball in self.balls)
+        if self.ball.y - self.camera_y > WORLD_HEIGHT + self.ball.radius:
+            self.ball.dead = True
