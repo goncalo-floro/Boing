@@ -104,7 +104,7 @@ class EnginePygame:
     def _draw(self) -> None:
         limpar_ecra(self.screen)
         for platform in self.jogo.platforms:
-            desenhar_plataforma(self.screen, platform)
+            desenhar_plataforma(self.screen, platform, 0)
         for ball in self.jogo.balls:
             desenhar_bola(self.screen, ball)
         desenhar_interface(

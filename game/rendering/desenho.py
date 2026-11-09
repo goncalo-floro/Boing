@@ -1,6 +1,7 @@
 import pygame
 
 from game.entities.bola import Bola
+from game.entities.laser import Laser
 from game.entities.plataforma import PLAYER_COLORS, Plataforma
 
 
@@ -14,6 +15,7 @@ def limpar_ecra(screen: pygame.Surface) -> None:
 def desenhar_plataforma(
     screen: pygame.Surface,
     platform: Plataforma,
+    player: int,
 ) -> None:
     if not platform.destroyed:
         platform_rect = pygame.Rect(
@@ -22,26 +24,24 @@ def desenhar_plataforma(
             platform.width,
             platform.height,
         )
-        players = [
-            index for index in range(4) if platform.player_mask & (1 << index)
-        ]
-        for segment, player in enumerate(players):
-            left = platform_rect.left + platform_rect.width * segment // len(players)
-            right = (
-                platform_rect.left
-                + platform_rect.width * (segment + 1) // len(players)
-            )
-            pygame.draw.rect(
-                screen,
-                PLAYER_COLORS[player],
-                pygame.Rect(
-                    left,
-                    platform_rect.top,
-                    right - left,
-                    platform_rect.height,
-                ),
-                border_radius=7,
-            )
+        if isinstance(platform, Laser):
+            pygame.draw.rect(screen, (255, 65, 75), platform_rect, border_radius=7)
+            return
+
+        if platform.shared:
+            pygame.draw.rect(screen, (190, 195, 210), platform_rect, border_radius=7)
+            return
+
+        player_bit = 1 << player
+        if not platform.player_mask & player_bit:
+            return
+
+        pygame.draw.rect(
+            screen,
+            PLAYER_COLORS[player],
+            platform_rect,
+            border_radius=7,
+        )
 
 
 def desenhar_bola(

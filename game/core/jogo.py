@@ -1,5 +1,6 @@
 from game.core.mapa import ler_mapa
 from game.entities.bola import BALL_RADIUS, Bola
+from game.entities.laser import Laser
 from game.entities.plataforma import PLAYER_COLORS
 
 
@@ -10,18 +11,18 @@ MAP_CELL_WIDTH = 80
 MAP_CELL_HEIGHT = 65
 MAP_OFFSET_Y = 60
 MAP_PLATFORM_INSET = 6
-PLAYER_COUNT = 2
+PLAYER_COUNT = 1
 
-# Cada célula é uma máscara: bit 0 = jogador 1, bit 1 = jogador 2, etc.
+# 1-15 são máscaras dos jogadores; 16 é plataforma comum e 17 é laser.
 MAPA = (
     (0, 0, 0, 0, 0, 0, 0, 0, 0, 3),
     (0, 0, 0, 0, 0, 0, 0, 3, 3, 0),
-    (0, 0, 0, 0, 0, 3, 3, 0, 0, 0),
+    (0, 0, 17, 0, 0, 3, 3, 0, 0, 0),
     (0, 0, 0, 0, 3, 0, 0, 0, 0, 0),
     (0, 0, 0, 3, 0, 0, 0, 0, 0, 0),
     (0, 0, 3, 0, 0, 0, 0, 0, 0, 0),
-    (0, 2, 0, 0, 0, 0, 0, 0, 0, 0),
-    (3, 1, 0, 0, 0, 0, 0, 0, 0, 0),
+    (0, 3, 0, 0, 0, 0, 0, 0, 0, 0),
+    (16, 0, 0, 0, 0, 0, 0, 0, 0, 0),
 )
 
 
@@ -39,7 +40,7 @@ class Jogo:
             (
                 platform
                 for platform in self.platforms
-                if platform.y == altura_inicial
+                if platform.y == altura_inicial and not isinstance(platform, Laser)
             ),
             key=lambda platform: platform.x,
         )
@@ -91,6 +92,8 @@ class Jogo:
             if ball.velocity_y > 0:
                 player_bit = 1 << player
                 for platform in plataformas_ativas:
+                    if isinstance(platform, Laser):
+                        continue
                     if (
                         platform.player_mask & player_bit
                         and old_bottom <= platform.y
@@ -98,14 +101,26 @@ class Jogo:
                         and ball.x + ball.radius > platform.x
                         and ball.x - ball.radius < platform.x + platform.width
                     ):
-                        platform.player_mask &= ~player_bit
-                        platform.destroyed = platform.player_mask == 0
+                        if not platform.shared:
+                            platform.player_mask &= ~player_bit
+                            platform.destroyed = platform.player_mask == 0
                         ball.y = platform.y - ball.radius
                         ball.jump()
                         break
 
+            if any(
+                isinstance(platform, Laser)
+                and ball.x + ball.radius >= platform.x
+                and ball.x - ball.radius <= platform.x + platform.width
+                and ball.y + ball.radius >= platform.y
+                and ball.y - ball.radius <= platform.y + platform.height
+                for platform in plataformas_ativas
+            ):
+                ball.dead = True
+
             if ball.x >= WORLD_WIDTH - ball.radius:
-                ball.won = True
+                if not ball.dead:
+                    ball.won = True
             elif ball.y - ball.radius > WORLD_HEIGHT:
                 ball.dead = True
 

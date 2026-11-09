@@ -1,6 +1,11 @@
 from collections.abc import Sequence
 
+from game.entities.laser import Laser
 from game.entities.plataforma import Plataforma
+
+
+SHARED_PLATFORM_CODE = 16
+LASER_CODE = 17
 
 
 def ler_mapa(
@@ -25,18 +30,27 @@ def ler_mapa(
             raise ValueError("Todas as linhas do mapa têm de ter a mesma largura.")
 
         for coluna, mascara in enumerate(celulas):
-            if type(mascara) is not int or not 0 <= mascara <= 15:
-                raise ValueError("Cada célula do mapa tem de ser um número entre 0 e 15.")
+            if type(mascara) is not int or not 0 <= mascara <= LASER_CODE:
+                raise ValueError(
+                    f"Cada célula do mapa tem de ser um número entre 0 e {LASER_CODE}."
+                )
             if mascara == 0:
                 continue
 
-            plataformas.append(
-                Plataforma(
-                    coluna * largura_celula + margem_plataforma,
-                    deslocamento_y + linha * altura_celula,
-                    largura_celula - margem_plataforma * 2,
-                    mascara,
+            x = coluna * largura_celula + margem_plataforma
+            y = deslocamento_y + linha * altura_celula
+            largura = largura_celula - margem_plataforma * 2
+            if mascara == LASER_CODE:
+                plataforma = Laser(x, y, largura)
+            else:
+                partilhada = mascara == SHARED_PLATFORM_CODE
+                plataforma = Plataforma(
+                    x,
+                    y,
+                    largura,
+                    15 if partilhada else mascara,
+                    shared=partilhada,
                 )
-            )
+            plataformas.append(plataforma)
 
     return plataformas
