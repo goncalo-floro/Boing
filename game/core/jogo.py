@@ -1,37 +1,62 @@
 import random
 
-from game.entities.bola import Bola
-from game.entities.plataforma import PLATFORM_WIDTH, Plataforma
+from game.core.mapa import ler_mapa
+from game.entities.bola import BALL_RADIUS, Bola
+from game.entities.laser import Laser
+from game.entities.plataforma import PLAYER_COLORS, PLATFORM_WIDTH, Plataforma
 
 
 WORLD_WIDTH = 800
 WORLD_HEIGHT = 600
 PLAYER_SPEED = 380.0
+MAP_CELL_WIDTH = 80
+MAP_CELL_HEIGHT = 65
+MAP_OFFSET_Y = 60
+MAP_PLATFORM_INSET = 6
 PLATFORM_GAP = 105
+PLAYER_COUNT = 1
+
+# 1-15 são máscaras dos jogadores; 16 é plataforma comum e 17 é laser.
+MAPA = (
+    (0, 0, 0, 0, 0, 0, 0, 0, 0, 3),
+    (0, 0, 0, 0, 0, 0, 0, 3, 3, 0),
+    (0, 0, 17, 0, 0, 3, 3, 0, 0, 0),
+    (0, 0, 0, 0, 3, 0, 0, 0, 0, 0),
+    (0, 0, 0, 3, 0, 0, 0, 0, 0, 0),
+    (0, 0, 3, 0, 0, 0, 0, 0, 0, 0),
+    (0, 3, 0, 0, 0, 0, 0, 0, 0, 0),
+    (16, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+)
 
 
 class Jogo:
     def __init__(self) -> None:
-        self.ball = Bola(WORLD_WIDTH / 2, WORLD_HEIGHT - 145)
+        self.platforms = ler_mapa(
+            MAPA,
+            MAP_CELL_WIDTH,
+            MAP_CELL_HEIGHT,
+            deslocamento_y=MAP_OFFSET_Y,
+            margem_plataforma=MAP_PLATFORM_INSET,
+        )
+        plataformas_iniciais = [
+            platform
+            for platform in self.platforms
+            if platform.shared and not isinstance(platform, Laser)
+        ]
+        if not plataformas_iniciais:
+            raise ValueError("O mapa não tem uma plataforma comum para iniciar.")
+
+        plataforma_inicial = max(plataformas_iniciais, key=lambda platform: platform.y)
+        self.ball = Bola(
+            plataforma_inicial.x + plataforma_inicial.width / 2,
+            plataforma_inicial.y - BALL_RADIUS,
+            color=PLAYER_COLORS[0],
+        )
+        self.balls = [self.ball]
         self.camera_y = 0.0
         self.score = 0
-        self.platforms: list[Plataforma] = []
-        self._create_platforms()
         self.ball.jump()
-
-    def _create_platforms(self) -> None:
-        starting_y = WORLD_HEIGHT - 100
-        starting_x = WORLD_WIDTH / 2 - PLATFORM_WIDTH / 2
-        self.platforms.append(Plataforma(starting_x, starting_y, 180))
-
-        previous_x = starting_x
-        platform_y = starting_y
-        for _ in range(7):
-            platform_y -= PLATFORM_GAP
-            shift = random.randint(-190, 190)
-            next_x = max(0, min(WORLD_WIDTH - PLATFORM_WIDTH, previous_x + shift))
-            self.platforms.append(Plataforma(next_x, platform_y))
-            previous_x = next_x
+        self._add_platforms_above_camera()
 
     def _add_platforms_above_camera(self) -> None:
         highest = min(self.platforms, key=lambda platform: platform.y)
@@ -60,20 +85,36 @@ class Jogo:
         self.ball.update(dt)
         new_bottom = self.ball.y + self.ball.radius
 
+        active_platforms = tuple(
+            platform for platform in self.platforms if not platform.destroyed
+        )
         if self.ball.velocity_y > 0:
-            for platform in self.platforms:
+            for platform in active_platforms:
+                if isinstance(platform, Laser):
+                    continue
                 if (
-                    not platform.destroyed
+                    platform.player_mask & 1
                     and old_bottom <= platform.y
                     and new_bottom >= platform.y
                     and self.ball.x + self.ball.radius > platform.x
-                    and self.ball.x - self.ball.radius
-                    < platform.x + platform.width
+                    and self.ball.x - self.ball.radius < platform.x + platform.width
                 ):
-                    platform.destroyed = True
+                    if not platform.shared:
+                        platform.player_mask &= ~1
+                        platform.destroyed = platform.player_mask == 0
                     self.ball.y = platform.y - self.ball.radius
                     self.ball.jump()
                     break
+
+        if any(
+            isinstance(platform, Laser)
+            and self.ball.x + self.ball.radius >= platform.x
+            and self.ball.x - self.ball.radius <= platform.x + platform.width
+            and self.ball.y + self.ball.radius >= platform.y
+            and self.ball.y - self.ball.radius <= platform.y + platform.height
+            for platform in active_platforms
+        ):
+            self.ball.dead = True
 
         self.camera_y = min(
             self.camera_y,

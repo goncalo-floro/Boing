@@ -1,7 +1,8 @@
 import pygame
 
 from game.entities.bola import Bola
-from game.entities.plataforma import Plataforma
+from game.entities.laser import Laser
+from game.entities.plataforma import PLAYER_COLORS, Plataforma
 
 
 BACKGROUND = (22, 27, 43)
@@ -16,19 +17,25 @@ def desenhar_plataforma(
     platform: Plataforma,
     camera_y: float,
 ) -> None:
-    if not platform.destroyed:
-        platform_rect = pygame.Rect(
-            round(platform.x),
-            round(platform.y - camera_y),
-            platform.width,
-            platform.height,
-        )
-        pygame.draw.rect(
-            screen,
-            (83, 210, 153),
-            platform_rect,
-            border_radius=7,
-        )
+    if platform.destroyed:
+        return
+
+    platform_rect = pygame.Rect(
+        round(platform.x),
+        round(platform.y - camera_y),
+        platform.width,
+        platform.height,
+    )
+    if isinstance(platform, Laser):
+        color = (255, 65, 75)
+    elif platform.shared:
+        color = (190, 195, 210)
+    elif platform.player_mask & 1:
+        color = PLAYER_COLORS[0]
+    else:
+        return
+
+    pygame.draw.rect(screen, color, platform_rect, border_radius=7)
 
 
 def desenhar_bola(
@@ -38,7 +45,7 @@ def desenhar_bola(
 ) -> None:
     pygame.draw.circle(
         screen,
-        (255, 190, 76),
+        ball.color,
         (round(ball.x), round(ball.y - camera_y)),
         ball.radius,
     )
