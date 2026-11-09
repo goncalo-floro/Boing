@@ -2,10 +2,13 @@ from collections.abc import Sequence
 
 from game.entities.laser import Laser
 from game.entities.plataforma import Plataforma
+from game.entities.plataforma_vitoria import PlataformaVitoria
 
 
 SHARED_PLATFORM_CODE = 16
-LASER_CODE = 17
+VICTORY_CODE = 17
+LASER_CODE = 18
+MAX_CODE = max(VICTORY_CODE, LASER_CODE)
 
 
 def ler_mapa(
@@ -30,9 +33,9 @@ def ler_mapa(
             raise ValueError("Todas as linhas do mapa têm de ter a mesma largura.")
 
         for coluna, mascara in enumerate(celulas):
-            if type(mascara) is not int or not 0 <= mascara <= LASER_CODE:
+            if type(mascara) is not int or not 0 <= mascara <= MAX_CODE:
                 raise ValueError(
-                    f"Cada célula do mapa tem de ser um número entre 0 e {LASER_CODE}."
+                    f"Cada célula do mapa tem de ser um número entre 0 e {MAX_CODE}."
                 )
             if mascara == 0:
                 continue
@@ -42,6 +45,8 @@ def ler_mapa(
             largura = largura_celula - margem_plataforma * 2
             if mascara == LASER_CODE:
                 plataforma = Laser(x, y, largura)
+            elif mascara == VICTORY_CODE:
+                plataforma = PlataformaVitoria(x, y, largura)
             else:
                 partilhada = mascara == SHARED_PLATFORM_CODE
                 plataforma = Plataforma(

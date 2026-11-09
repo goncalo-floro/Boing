@@ -3,12 +3,17 @@ from pygame._sdl2 import controller
 
 from game.rendering.desenho import (
     desenhar_bola,
+    desenhar_fantasma,
     desenhar_interface,
     desenhar_plataforma,
     limpar_ecra,
 )
 from game.input.input_handler import InputHandler
 from game.core.jogo import Jogo, WORLD_HEIGHT, WORLD_WIDTH
+from game.entities.plataforma import PLAYER_COLORS
+from game.menus.estado import Estado
+from game.menus.lobby import LobbyState
+from game.rede import Rede
 
 
 FPS = 60
@@ -25,7 +30,7 @@ CONTROLLER_DEADZONE = 16000
 
 
 class EnginePygame:
-    def __init__(self) -> None:
+    def __init__(self, host: str = "127.0.0.1") -> None:
         pygame.init()
         self.screen = pygame.display.set_mode((WORLD_WIDTH, WORLD_HEIGHT))
         pygame.display.set_caption("Bola Saltitante")
@@ -34,23 +39,37 @@ class EnginePygame:
         controller.init()
         self.controllers: list[controller.Controller] = []
         self.running = True
-        self.new_game()
+        self.rede = Rede(host)
+        self.start_button = pygame.Rect(0, 0, 200, 56)
+        self.start_button.center = (WORLD_WIDTH // 2, 380)
+        self.change_state(LobbyState(self))
+
+    def change_state(self, state: Estado) -> None:
+        self.state = state
+        self.state.enter()
 
     def new_game(self) -> None:
         self.jogo = Jogo()
+        if self.rede.player_id is not None:
+            self.jogo.ball.color = PLAYER_COLORS[self.rede.player_id - 1]
         self.input_handler = InputHandler([self.jogo.ball], self)
 
     def run(self) -> None:
         while self.running:
             dt = min(self.clock.tick(FPS) / 1000, 0.033)
-            self._process_events(dt)
-            self._process_input(dt)
-            self._process_controllers(dt)
-            self.jogo.update(dt)
-            self._draw()
+            self.state.update(dt)
+            self.state.draw()
             pygame.display.flip()
 
+        self.rede.close()
         pygame.quit()
+
+    def _refresh_controllers(self) -> None:
+        self.controllers = [
+            controller.Controller(i)
+            for i in range(controller.get_count())
+            if controller.is_controller(i)
+        ]
 
     def _process_events(self, dt: float) -> None:
         for event in pygame.event.get():
@@ -68,11 +87,7 @@ class EnginePygame:
                 pygame.CONTROLLERDEVICEADDED,
                 pygame.CONTROLLERDEVICEREMOVED,
             ):
-                self.controllers = [
-                    controller.Controller(i)
-                    for i in range(controller.get_count())
-                    if controller.is_controller(i)
-                ]
+                self._refresh_controllers()
 
     def _process_input(self, dt: float) -> None:
         keys = pygame.key.get_pressed()
@@ -101,15 +116,21 @@ class EnginePygame:
             if command:
                 command.execute(dt)
 
-    def _draw(self) -> None:
+    def _draw(self, tempo: float) -> None:
         limpar_ecra(self.screen)
         for platform in self.jogo.platforms:
             desenhar_plataforma(self.screen, platform, self.jogo.camera_y)
+        for pid, (x, y, dead) in self.rede.others.items():
+            if not dead:
+                desenhar_fantasma(
+                    self.screen, x, y, PLAYER_COLORS[pid - 1], self.jogo.camera_y
+                )
         for ball in self.jogo.balls:
             desenhar_bola(self.screen, ball, self.jogo.camera_y)
         desenhar_interface(
             self.screen,
-            self.jogo.score,
+            tempo,
             self.jogo.ball.dead,
+            self.jogo.won,
             self.font,
         )
