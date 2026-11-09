@@ -1,9 +1,8 @@
-import random
-
 from game.core.mapa import ler_mapa
 from game.entities.bola import BALL_RADIUS, Bola
 from game.entities.laser import Laser
-from game.entities.plataforma import PLAYER_COLORS, PLATFORM_WIDTH, Plataforma
+from game.entities.plataforma import PLAYER_COLORS
+from game.entities.plataforma_vitoria import PlataformaVitoria
 
 
 WORLD_WIDTH = 800
@@ -13,14 +12,13 @@ MAP_CELL_WIDTH = 80
 MAP_CELL_HEIGHT = 65
 MAP_OFFSET_Y = 60
 MAP_PLATFORM_INSET = 6
-PLATFORM_GAP = 105
 PLAYER_COUNT = 1
 
-# 1-15 são máscaras dos jogadores; 16 é plataforma comum e 17 é laser.
+# 1-15 são máscaras dos jogadores; 16 é plataforma comum, 17 é vitória e 18 é laser.
 MAPA = (
-    (0, 0, 0, 0, 0, 0, 0, 0, 0, 3),
+    (0, 0, 0, 0, 0, 0, 0, 0, 0, 17),
     (0, 0, 0, 0, 0, 0, 0, 3, 3, 0),
-    (0, 0, 17, 0, 0, 3, 3, 0, 0, 0),
+    (0, 0, 18, 0, 0, 3, 3, 0, 0, 0),
     (0, 0, 0, 0, 3, 0, 0, 0, 0, 0),
     (0, 0, 0, 3, 0, 0, 0, 0, 0, 0),
     (0, 0, 3, 0, 0, 0, 0, 0, 0, 0),
@@ -41,7 +39,8 @@ class Jogo:
         plataformas_iniciais = [
             platform
             for platform in self.platforms
-            if platform.shared and not isinstance(platform, Laser)
+            if platform.shared
+            and not isinstance(platform, (Laser, PlataformaVitoria))
         ]
         if not plataformas_iniciais:
             raise ValueError("O mapa não tem uma plataforma comum para iniciar.")
@@ -54,26 +53,11 @@ class Jogo:
         )
         self.balls = [self.ball]
         self.camera_y = 0.0
-        self.score = 0
+        self.won = False
         self.ball.jump()
-        self._add_platforms_above_camera()
-
-    def _add_platforms_above_camera(self) -> None:
-        highest = min(self.platforms, key=lambda platform: platform.y)
-        while highest.y > self.camera_y - PLATFORM_GAP:
-            next_y = highest.y - PLATFORM_GAP
-            next_x = max(
-                0,
-                min(
-                    WORLD_WIDTH - PLATFORM_WIDTH,
-                    highest.x + random.randint(-190, 190),
-                ),
-            )
-            highest = Plataforma(next_x, next_y)
-            self.platforms.append(highest)
 
     def update(self, dt: float) -> None:
-        if self.ball.dead:
+        if self.ball.dead or self.won:
             return
 
         self.ball.x = max(
@@ -99,10 +83,13 @@ class Jogo:
                     and self.ball.x + self.ball.radius > platform.x
                     and self.ball.x - self.ball.radius < platform.x + platform.width
                 ):
+                    self.ball.y = platform.y - self.ball.radius
+                    if isinstance(platform, PlataformaVitoria):
+                        self.won = True
+                        return
                     if not platform.shared:
                         platform.player_mask &= ~1
                         platform.destroyed = platform.player_mask == 0
-                    self.ball.y = platform.y - self.ball.radius
                     self.ball.jump()
                     break
 
@@ -120,13 +107,6 @@ class Jogo:
             self.camera_y,
             self.ball.y - WORLD_HEIGHT * 0.4,
         )
-        self.score = max(self.score, round(-self.camera_y))
-        self.platforms = [
-            platform
-            for platform in self.platforms
-            if platform.y < self.camera_y + WORLD_HEIGHT + PLATFORM_GAP
-        ]
-        self._add_platforms_above_camera()
 
         if self.ball.y - self.camera_y > WORLD_HEIGHT + self.ball.radius:
             self.ball.dead = True
