@@ -54,6 +54,8 @@ class EnginePygame:
         self.local_button.center = (WORLD_WIDTH // 2, 370)
         self.start_button = pygame.Rect(0, 0, 200, 56)
         self.start_button.center = (WORLD_WIDTH // 2, 380)
+        self.online_back_button = pygame.Rect(0, 0, 200, 56)
+        self.online_back_button.center = (WORLD_WIDTH // 2, 465)
         self.retry_button = pygame.Rect(0, 0, 220, 56)
         self.retry_button.center = (WORLD_WIDTH // 2 - 120, 400)
         self.back_button = pygame.Rect(0, 0, 220, 56)
@@ -71,6 +73,9 @@ class EnginePygame:
         self.input_handler = InputHandler([self.jogo.ball], self)
 
     def start_online(self) -> None:
+        if self.rede is not None:
+            self.rede.close()
+            self.rede = None
         rede = Rede(self.host)
         self.rede = rede
         self.online = True

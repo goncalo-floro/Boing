@@ -1,6 +1,6 @@
 import pygame
 
-from game.input.command import EnterOnlineGame, Quit, StartOnlineGame
+from game.input.command import BackToLobby, EnterOnlineGame, StartOnlineGame
 from game.menus.estado import Estado
 from game.rendering.desenho import desenhar_lobby_online
 
@@ -8,9 +8,9 @@ from game.rendering.desenho import desenhar_lobby_online
 class OnlineModeState(Estado):
     def __init__(self, engine) -> None:
         super().__init__(engine)
-        self.quit_command = Quit(engine)
         self.start_command = StartOnlineGame(engine)
         self.enter_game_command = EnterOnlineGame(engine)
+        self.back_command = BackToLobby(engine)
 
     def update(self, dt: float) -> None:
         engine = self.engine
@@ -21,12 +21,17 @@ class OnlineModeState(Estado):
             if event.type == pygame.QUIT or (
                 event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE
             ):
-                self.quit_command.execute(dt)
+                self.back_command.execute(dt)
             elif (
                 (
                     event.type == pygame.MOUSEBUTTONDOWN
                     and event.button == 1
                     and engine.start_button.collidepoint(event.pos)
+                )
+                or (
+                    event.type == pygame.MOUSEBUTTONDOWN
+                    and event.button == 1
+                    and engine.online_back_button.collidepoint(event.pos)
                 )
                 or (event.type == pygame.KEYDOWN and event.key == pygame.K_RETURN)
                 or (
@@ -34,14 +39,22 @@ class OnlineModeState(Estado):
                     and event.button == pygame.CONTROLLER_BUTTON_START
                 )
             ):
-                self.start_command.execute(dt)
+                if (
+                    event.type == pygame.MOUSEBUTTONDOWN
+                    and engine.online_back_button.collidepoint(event.pos)
+                ):
+                    self.back_command.execute(dt)
+                else:
+                    self.start_command.execute(dt)
             elif event.type in (
                 pygame.CONTROLLERDEVICEADDED,
                 pygame.CONTROLLERDEVICEREMOVED,
             ):
                 engine._refresh_controllers()
 
-        if engine.rede.started:
+        if engine.state is not self:
+            return
+        if engine.rede is not None and engine.rede.started:
             self.enter_game_command.execute(dt)
 
     def draw(self) -> None:
@@ -55,4 +68,5 @@ class OnlineModeState(Estado):
             engine.rede.lobby_players,
             engine.rede.full,
             engine.start_button,
+            engine.online_back_button,
         )

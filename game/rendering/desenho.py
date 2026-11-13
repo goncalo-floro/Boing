@@ -114,6 +114,7 @@ def desenhar_lobby_online(
     players: list[int],
     full: bool,
     button: pygame.Rect,
+    back_button: pygame.Rect,
 ) -> None:
     limpar_ecra(screen)
     center_x = screen.get_width() / 2
@@ -149,7 +150,22 @@ def desenhar_lobby_online(
     screen.blit(label, label.get_rect(center=button.center))
 
     hint = font.render("Clique ou Enter para começar", True, (150, 155, 175))
-    screen.blit(hint, hint.get_rect(center=(center_x, button.bottom + 40)))
+    screen.blit(hint, hint.get_rect(center=(center_x, button.bottom + 28)))
+
+    back_color = (
+        (83, 210, 153)
+        if back_button.collidepoint(pygame.mouse.get_pos())
+        else (60, 75, 100)
+    )
+    pygame.draw.rect(screen, back_color, back_button, border_radius=10)
+    back_label = font.render("Voltar", True, white)
+    screen.blit(back_label, back_label.get_rect(center=back_button.center))
+
+    back_hint = font.render("Esc para voltar", True, (150, 155, 175))
+    screen.blit(
+        back_hint,
+        back_hint.get_rect(center=(center_x, back_button.bottom + 25)),
+    )
 
 
 def desenhar_lobby_principal(

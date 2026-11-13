@@ -16,7 +16,9 @@ python main.py
 Ao arrancar, escolhe **Modo online** para ligar ao servidor e jogar no mapa
 predefinido, ou **Modo local** para selecionar um ficheiro CSV do computador e
 abrir esse nível sem ligação ao servidor. Depois do nível local, o ecrã de
-resultado permite tentar novamente ou voltar ao lobby.
+resultado permite tentar novamente ou voltar ao lobby. No lobby online, podes
+usar **Voltar** ou `Esc` para regressar; ao escolher Online novamente, é criada
+uma nova ligação e o cliente tenta ligar-se ao servidor outra vez.
 
 Para iniciar o servidor multijogador, abre outro terminal na pasta do projeto
 e executa:

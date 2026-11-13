@@ -144,6 +144,9 @@ class BackToLobby(Command):
         from game.core.mapa import DEFAULT_MAP_PATH
         from game.menus.lobby import LobbyState
 
+        if self.receiver.rede is not None:
+            self.receiver.rede.close()
+            self.receiver.rede = None
         self.receiver.online = False
         self.receiver.map_path = DEFAULT_MAP_PATH
         self.receiver.change_state(LobbyState(self.receiver))
