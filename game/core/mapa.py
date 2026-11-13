@@ -1,4 +1,6 @@
+import csv
 from collections.abc import Sequence
+from pathlib import Path
 
 from game.entities.laser import Laser
 from game.entities.plataforma import Plataforma
@@ -9,6 +11,48 @@ SHARED_PLATFORM_CODE = 16
 VICTORY_CODE = 17
 LASER_CODE = 18
 MAX_CODE = max(VICTORY_CODE, LASER_CODE)
+DEFAULT_MAP_PATH = Path(__file__).resolve().parents[2] / "maps" / "default.csv"
+
+
+def carregar_dados_mapa(caminho: str | Path) -> tuple[tuple[int, ...], ...]:
+    linhas = []
+    with Path(caminho).open(encoding="utf-8", newline="") as ficheiro:
+        leitor = csv.reader(ficheiro)
+        next(leitor, None)
+        for numero_linha, celulas in enumerate(leitor, start=2):
+            if not celulas:
+                continue
+
+            linha = []
+            for numero_coluna, valor in enumerate(celulas, start=1):
+                try:
+                    codigo = int(valor.strip())
+                except ValueError as erro:
+                    raise ValueError(
+                        f"Código inválido na linha {numero_linha}, "
+                        f"coluna {numero_coluna}: {valor!r}."
+                    ) from erro
+                if not 0 <= codigo <= MAX_CODE:
+                    raise ValueError(
+                        f"Código fora do intervalo 0-{MAX_CODE} na linha "
+                        f"{numero_linha}, coluna {numero_coluna}: {codigo}."
+                    )
+                linha.append(codigo)
+
+            linhas.append(tuple(linha))
+
+    if not linhas or not linhas[0]:
+        raise ValueError("O ficheiro CSV do mapa está vazio.")
+
+    largura = len(linhas[0])
+    for numero_linha, linha in enumerate(linhas, start=2):
+        if len(linha) != largura:
+            raise ValueError(
+                f"A linha {numero_linha} tem {len(linha)} células; "
+                f"eram esperadas {largura}."
+            )
+
+    return tuple(linhas)
 
 
 def ler_mapa(

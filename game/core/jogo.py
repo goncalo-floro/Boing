@@ -1,4 +1,6 @@
-from game.core.mapa import ler_mapa
+from pathlib import Path
+
+from game.core.mapa import DEFAULT_MAP_PATH, carregar_dados_mapa, ler_mapa
 from game.entities.bola import BALL_RADIUS, Bola
 from game.entities.laser import Laser
 from game.entities.plataforma import PLAYER_COLORS
@@ -14,23 +16,10 @@ MAP_OFFSET_Y = 60
 MAP_PLATFORM_INSET = 6
 PLAYER_COUNT = 1
 
-# 1-15 são máscaras dos jogadores; 16 é plataforma comum, 17 é vitória e 18 é laser.
-MAPA = (
-    (0, 0, 0, 0, 0, 0, 0, 0, 0, 17),
-    (0, 0, 0, 0, 0, 0, 0, 3, 3, 0),
-    (0, 0, 18, 0, 0, 3, 3, 0, 0, 0),
-    (0, 0, 0, 0, 3, 0, 0, 0, 0, 0),
-    (0, 0, 0, 3, 0, 0, 0, 0, 0, 0),
-    (0, 0, 3, 0, 0, 0, 0, 0, 0, 0),
-    (0, 3, 0, 0, 0, 0, 0, 0, 0, 0),
-    (16, 0, 0, 0, 0, 0, 0, 0, 0, 0),
-)
-
-
 class Jogo:
-    def __init__(self) -> None:
+    def __init__(self, map_path: str | Path = DEFAULT_MAP_PATH) -> None:
         self.platforms = ler_mapa(
-            MAPA,
+            carregar_dados_mapa(map_path),
             MAP_CELL_WIDTH,
             MAP_CELL_HEIGHT,
             deslocamento_y=MAP_OFFSET_Y,
