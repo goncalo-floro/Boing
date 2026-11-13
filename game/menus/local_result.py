@@ -1,8 +1,9 @@
 import pygame
 
-from game.input.command import BackToLobby, Quit, RetryLocalGame
+from game.input.command import BackToLobby, RetryLocalGame
+from game.input.input_handler import InputHandler
 from game.menus.estado import Estado
-from game.rendering.desenho import desenhar_resultado_local
+from game.rendering.desenho import draw_local_result
 
 
 class LocalResultState(Estado):
@@ -10,33 +11,40 @@ class LocalResultState(Estado):
         super().__init__(engine)
         self.tempo = tempo
         self.won = won
-        self.quit_command = Quit(engine)
-        self.retry_command = RetryLocalGame(engine)
-        self.back_command = BackToLobby(engine)
+        engine.input_handler = InputHandler(
+            [],
+            engine,
+            {
+                "retry_local": RetryLocalGame(engine),
+                "back_to_lobby": BackToLobby(engine),
+            },
+        )
 
     def update(self, dt: float) -> None:
         engine = self.engine
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
-                self.quit_command.execute(dt)
+                engine.input_handler.execute("quit", dt)
             elif event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_r or event.key == pygame.K_RETURN:
-                    self.retry_command.execute(dt)
+                    engine.input_handler.execute("retry_local", dt)
                 elif event.key in (pygame.K_ESCAPE, pygame.K_BACKSPACE):
-                    self.back_command.execute(dt)
+                    engine.input_handler.execute("back_to_lobby", dt)
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 if engine.retry_button.collidepoint(event.pos):
-                    self.retry_command.execute(dt)
+                    engine.input_handler.execute("retry_local", dt)
                 elif engine.back_button.collidepoint(event.pos):
-                    self.back_command.execute(dt)
+                    engine.input_handler.execute("back_to_lobby", dt)
             elif event.type == pygame.CONTROLLERBUTTONDOWN:
                 if event.button == pygame.CONTROLLER_BUTTON_START:
-                    self.retry_command.execute(dt)
+                    engine.input_handler.execute("retry_local", dt)
                 elif event.button == pygame.CONTROLLER_BUTTON_B:
-                    self.back_command.execute(dt)
+                    engine.input_handler.execute("back_to_lobby", dt)
+            if engine.state is not self:
+                return
 
     def draw(self) -> None:
-        desenhar_resultado_local(
+        draw_local_result(
             self.engine.screen,
             self.engine.font,
             self.tempo,

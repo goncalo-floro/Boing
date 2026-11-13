@@ -1,7 +1,7 @@
 import time
 
 from game.menus.estado import Estado
-from game.menus.resultado_local import LocalResultState
+from game.menus.local_result import LocalResultState
 from game.menus.scoreboard import ScoreboardState
 
 
@@ -26,7 +26,7 @@ class PlayingState(Estado):
 
         if engine.online:
             if engine.rede is None:
-                raise RuntimeError("O modo online não tem uma ligação ao servidor.")
+                raise RuntimeError("Online mode has no server connection.")
             engine.rede.send_position(engine.jogo.ball)
             if engine.jogo.won:
                 engine.rede.send_finish(self.tempo)

@@ -60,6 +60,10 @@ class EnginePygame:
         self.retry_button.center = (WORLD_WIDTH // 2 - 120, 400)
         self.back_button = pygame.Rect(0, 0, 220, 56)
         self.back_button.center = (WORLD_WIDTH // 2 + 120, 400)
+        self.scoreboard_retry_button = pygame.Rect(0, 0, 220, 56)
+        self.scoreboard_retry_button.center = (WORLD_WIDTH // 2 - 120, 455)
+        self.scoreboard_back_button = pygame.Rect(0, 0, 220, 56)
+        self.scoreboard_back_button.center = (WORLD_WIDTH // 2 + 120, 455)
         self.change_state(LobbyState(self))
 
     def change_state(self, state: Estado) -> None:
@@ -111,15 +115,15 @@ class EnginePygame:
     def _process_events(self, dt: float) -> None:
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
-                self.input_handler.handle_input("quit").execute(dt)
+                self.input_handler.execute("quit", dt)
             elif event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
-                    self.input_handler.handle_input("quit").execute(dt)
+                    self.input_handler.execute("quit", dt)
                 elif event.key == pygame.K_r:
-                    self.input_handler.handle_input("restart").execute(dt)
+                    self.input_handler.execute("restart", dt)
             elif event.type == pygame.CONTROLLERBUTTONDOWN:
                 if event.button == pygame.CONTROLLER_BUTTON_START:
-                    self.input_handler.handle_input("restart").execute(dt)
+                    self.input_handler.execute("restart", dt)
             elif event.type in (
                 pygame.CONTROLLERDEVICEADDED,
                 pygame.CONTROLLERDEVICEREMOVED,
@@ -130,9 +134,8 @@ class EnginePygame:
         keys = pygame.key.get_pressed()
         for player, player_keys in enumerate(PLAYER_KEYS):
             for key, action in player_keys.items():
-                command = self.input_handler.handle_input(action, player)
-                if command and keys[key]:
-                    command.execute(dt)
+                if keys[key]:
+                    self.input_handler.execute(action, dt, player)
 
     def _process_controllers(self, dt: float) -> None:
         for player, pad in enumerate(self.controllers):
@@ -149,9 +152,7 @@ class EnginePygame:
             else:
                 continue
 
-            command = self.input_handler.handle_input(action, player)
-            if command:
-                command.execute(dt)
+            self.input_handler.execute(action, dt, player)
 
     def _draw(self, tempo: float) -> None:
         limpar_ecra(self.screen)

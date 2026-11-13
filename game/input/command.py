@@ -59,7 +59,7 @@ class SelectOnlineMode(Command):
             self.receiver.start_online()
         except OSError as error:
             self.receiver.state.error_message = (
-                f"Não foi possível iniciar o modo online: {error}"
+                f"Could not start online mode: {error}"
             )
 
 
@@ -73,7 +73,7 @@ class SelectLocalMap(Command):
             from tkinter import filedialog
         except ImportError as error:
             self.receiver.state.error_message = (
-                f"Não foi possível abrir o seletor de ficheiros: {error}"
+                f"Could not open the file picker: {error}"
             )
             return
 
@@ -83,17 +83,17 @@ class SelectLocalMap(Command):
             try:
                 map_path = filedialog.askopenfilename(
                     parent=root,
-                    title="Seleciona um mapa",
+                    title="Select a map",
                     filetypes=(
-                        ("Ficheiros CSV", "*.csv"),
-                        ("Todos os ficheiros", "*.*"),
+                        ("CSV files", "*.csv"),
+                        ("All files", "*.*"),
                     ),
                 )
             finally:
                 root.destroy()
         except tk.TclError as error:
             self.receiver.state.error_message = (
-                f"Não foi possível abrir o seletor de ficheiros: {error}"
+                f"Could not open the file picker: {error}"
             )
             return
 
@@ -104,7 +104,7 @@ class SelectLocalMap(Command):
             self.receiver.start_local_game(map_path)
         except (OSError, ValueError) as error:
             self.receiver.state.error_message = (
-                f"Não foi possível carregar o mapa: {error}"
+                f"Could not load map: {error}"
             )
 
 
@@ -114,7 +114,7 @@ class StartOnlineGame(Command):
 
     def execute(self, dt):
         if self.receiver.rede is None:
-            raise RuntimeError("Não existe uma ligação ao servidor.")
+            raise RuntimeError("No server connection is available.")
         self.receiver.rede.start()
 
 
@@ -158,7 +158,7 @@ class RestartOnlineGame(Command):
 
     def execute(self, dt):
         if self.receiver.rede is None:
-            raise RuntimeError("Não existe uma ligação ao servidor.")
+            raise RuntimeError("No server connection is available.")
         self.receiver.rede.restart()
 
 

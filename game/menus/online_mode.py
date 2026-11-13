@@ -1,6 +1,11 @@
 import pygame
 
-from game.input.command import BackToLobby, EnterOnlineGame, StartOnlineGame
+from game.input.command import (
+    BackToLobby,
+    EnterOnlineGame,
+    StartOnlineGame,
+)
+from game.input.input_handler import InputHandler
 from game.menus.estado import Estado
 from game.rendering.desenho import desenhar_lobby_online
 
@@ -8,20 +13,26 @@ from game.rendering.desenho import desenhar_lobby_online
 class OnlineModeState(Estado):
     def __init__(self, engine) -> None:
         super().__init__(engine)
-        self.start_command = StartOnlineGame(engine)
-        self.enter_game_command = EnterOnlineGame(engine)
-        self.back_command = BackToLobby(engine)
+        engine.input_handler = InputHandler(
+            [],
+            engine,
+            {
+                "start_online": StartOnlineGame(engine),
+                "enter_online_game": EnterOnlineGame(engine),
+                "back_to_lobby": BackToLobby(engine),
+            },
+        )
 
     def update(self, dt: float) -> None:
         engine = self.engine
         if engine.rede is None:
-            raise RuntimeError("O lobby online não tem uma ligação ao servidor.")
+            raise RuntimeError("Online mode has no server connection.")
         engine.rede.update_lobby()
         for event in pygame.event.get():
-            if event.type == pygame.QUIT or (
-                event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE
-            ):
-                self.back_command.execute(dt)
+            if event.type == pygame.QUIT:
+                engine.input_handler.execute("quit", dt)
+            elif event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+                engine.input_handler.execute("back_to_lobby", dt)
             elif (
                 (
                     event.type == pygame.MOUSEBUTTONDOWN
@@ -43,24 +54,24 @@ class OnlineModeState(Estado):
                     event.type == pygame.MOUSEBUTTONDOWN
                     and engine.online_back_button.collidepoint(event.pos)
                 ):
-                    self.back_command.execute(dt)
+                    engine.input_handler.execute("back_to_lobby", dt)
                 else:
-                    self.start_command.execute(dt)
+                    engine.input_handler.execute("start_online", dt)
             elif event.type in (
                 pygame.CONTROLLERDEVICEADDED,
                 pygame.CONTROLLERDEVICEREMOVED,
             ):
                 engine._refresh_controllers()
+            if engine.state is not self:
+                return
 
-        if engine.state is not self:
-            return
         if engine.rede is not None and engine.rede.started:
-            self.enter_game_command.execute(dt)
+            engine.input_handler.execute("enter_online_game", dt)
 
     def draw(self) -> None:
         engine = self.engine
         if engine.rede is None:
-            raise RuntimeError("O lobby online não tem uma ligação ao servidor.")
+            raise RuntimeError("Online mode has no server connection.")
         desenhar_lobby_online(
             engine.screen,
             engine.font,

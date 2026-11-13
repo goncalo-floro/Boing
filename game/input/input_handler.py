@@ -1,18 +1,27 @@
-from game.input.command import Left, Quit, Restart, Right
+from collections.abc import Mapping
+
+from game.input.command import Command, Left, Quit, Restart, Right
 
 
 MAX_PLAYERS = 4
 
 
 class InputHandler:
-    def __init__(self, balls, engine):
+    def __init__(
+        self,
+        balls,
+        engine,
+        commands: Mapping[str, Command] | None = None,
+    ):
         if len(balls) > MAX_PLAYERS:
-            raise ValueError(f"No máximo {MAX_PLAYERS} jogadores.")
+            raise ValueError(f"Maximum of {MAX_PLAYERS} players supported.")
 
         self.commands = {
             "quit": Quit(engine),
             "restart": Restart(engine),
         }
+        if commands is not None:
+            self.commands.update(commands)
         self.player_commands = [
             {"left": Left(ball), "right": Right(ball)}
             for ball in balls
@@ -24,3 +33,10 @@ class InputHandler:
         if player < len(self.player_commands):
             return self.player_commands[player].get(key)
         return None
+
+    def execute(self, key, dt, player=None) -> bool:
+        command = self.handle_input(key, player)
+        if command is None:
+            return False
+        command.execute(dt)
+        return True
