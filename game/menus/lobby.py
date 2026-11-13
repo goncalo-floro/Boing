@@ -1,49 +1,46 @@
 import pygame
 
+from game.input.command import Quit, SelectLocalMap, SelectOnlineMode
 from game.menus.estado import Estado
-from game.menus.jogo import PlayingState
-from game.rendering.desenho import desenhar_lobby
+from game.rendering.desenho import desenhar_lobby_principal
 
 
 class LobbyState(Estado):
+    def __init__(self, engine) -> None:
+        super().__init__(engine)
+        self.error_message: str | None = None
+        self.quit_command = Quit(engine)
+        self.online_command = SelectOnlineMode(engine)
+        self.local_command = SelectLocalMap(engine)
+
     def update(self, dt: float) -> None:
         engine = self.engine
-        engine.rede.update_lobby()
         for event in pygame.event.get():
-            if event.type == pygame.QUIT or (
-                event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE
-            ):
-                engine.running = False
-            elif (
-                (
-                    event.type == pygame.MOUSEBUTTONDOWN
-                    and event.button == 1
-                    and engine.start_button.collidepoint(event.pos)
-                )
-                or (event.type == pygame.KEYDOWN and event.key == pygame.K_RETURN)
-                or (
-                    event.type == pygame.CONTROLLERBUTTONDOWN
-                    and event.button == pygame.CONTROLLER_BUTTON_START
-                )
-            ):
-                engine.rede.start()
+            if event.type == pygame.QUIT:
+                self.quit_command.execute(dt)
+            elif event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_ESCAPE:
+                    self.quit_command.execute(dt)
+                elif event.key in (pygame.K_o, pygame.K_1):
+                    self.online_command.execute(dt)
+                elif event.key in (pygame.K_l, pygame.K_2):
+                    self.local_command.execute(dt)
+            elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                if engine.online_button.collidepoint(event.pos):
+                    self.online_command.execute(dt)
+                elif engine.local_button.collidepoint(event.pos):
+                    self.local_command.execute(dt)
             elif event.type in (
                 pygame.CONTROLLERDEVICEADDED,
                 pygame.CONTROLLERDEVICEREMOVED,
             ):
                 engine._refresh_controllers()
 
-        # O servidor começa a mandar posições quando alguém carrega em START.
-        if engine.rede.started:
-            engine.change_state(PlayingState(engine))
-
     def draw(self) -> None:
-        engine = self.engine
-        desenhar_lobby(
-            engine.screen,
-            engine.font,
-            engine.rede.player_id,
-            engine.rede.lobby_players,
-            engine.rede.full,
-            engine.start_button,
+        desenhar_lobby_principal(
+            self.engine.screen,
+            self.engine.font,
+            self.engine.online_button,
+            self.engine.local_button,
+            self.error_message,
         )

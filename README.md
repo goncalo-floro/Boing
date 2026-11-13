@@ -13,6 +13,11 @@ python -m pip install -r requirements.txt
 python main.py
 ```
 
+Ao arrancar, escolhe **Modo online** para ligar ao servidor e jogar no mapa
+predefinido, ou **Modo local** para selecionar um ficheiro CSV do computador e
+abrir esse nível sem ligação ao servidor. Depois do nível local, o ecrã de
+resultado permite tentar novamente ou voltar ao lobby.
+
 Para iniciar o servidor multijogador, abre outro terminal na pasta do projeto
 e executa:
 

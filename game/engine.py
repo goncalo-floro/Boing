@@ -1,6 +1,17 @@
+from pathlib import Path
+
 import pygame
 from pygame._sdl2 import controller
 
+from game.core.jogo import Jogo, WORLD_HEIGHT, WORLD_WIDTH
+from game.core.mapa import DEFAULT_MAP_PATH
+from game.entities.plataforma import PLAYER_COLORS
+from game.input.input_handler import InputHandler
+from game.menus.estado import Estado
+from game.menus.jogo import PlayingState
+from game.menus.lobby import LobbyState
+from game.menus.online_mode import OnlineModeState
+from game.rede import Rede
 from game.rendering.desenho import (
     desenhar_bola,
     desenhar_fantasma,
@@ -8,12 +19,6 @@ from game.rendering.desenho import (
     desenhar_plataforma,
     limpar_ecra,
 )
-from game.input.input_handler import InputHandler
-from game.core.jogo import Jogo, WORLD_HEIGHT, WORLD_WIDTH
-from game.entities.plataforma import PLAYER_COLORS
-from game.menus.estado import Estado
-from game.menus.lobby import LobbyState
-from game.rede import Rede
 
 
 FPS = 60
@@ -39,9 +44,20 @@ class EnginePygame:
         controller.init()
         self.controllers: list[controller.Controller] = []
         self.running = True
-        self.rede = Rede(host)
+        self.host = host
+        self.online = False
+        self.rede: Rede | None = None
+        self.map_path: str | Path = DEFAULT_MAP_PATH
+        self.online_button = pygame.Rect(0, 0, 250, 58)
+        self.online_button.center = (WORLD_WIDTH // 2, 290)
+        self.local_button = pygame.Rect(0, 0, 250, 58)
+        self.local_button.center = (WORLD_WIDTH // 2, 370)
         self.start_button = pygame.Rect(0, 0, 200, 56)
         self.start_button.center = (WORLD_WIDTH // 2, 380)
+        self.retry_button = pygame.Rect(0, 0, 220, 56)
+        self.retry_button.center = (WORLD_WIDTH // 2 - 120, 400)
+        self.back_button = pygame.Rect(0, 0, 220, 56)
+        self.back_button.center = (WORLD_WIDTH // 2 + 120, 400)
         self.change_state(LobbyState(self))
 
     def change_state(self, state: Estado) -> None:
@@ -49,10 +65,25 @@ class EnginePygame:
         self.state.enter()
 
     def new_game(self) -> None:
-        self.jogo = Jogo()
-        if self.rede.player_id is not None:
+        self.jogo = Jogo(self.map_path)
+        if self.rede is not None and self.rede.player_id is not None:
             self.jogo.ball.color = PLAYER_COLORS[self.rede.player_id - 1]
         self.input_handler = InputHandler([self.jogo.ball], self)
+
+    def start_online(self) -> None:
+        rede = Rede(self.host)
+        self.rede = rede
+        self.online = True
+        self.map_path = DEFAULT_MAP_PATH
+        self.change_state(OnlineModeState(self))
+
+    def start_local_game(self, map_path: str | Path) -> None:
+        jogo = Jogo(map_path)
+        self.online = False
+        self.map_path = map_path
+        self.jogo = jogo
+        self.input_handler = InputHandler([self.jogo.ball], self)
+        self.change_state(PlayingState(self, initialize_game=False))
 
     def run(self) -> None:
         while self.running:
@@ -61,7 +92,8 @@ class EnginePygame:
             self.state.draw()
             pygame.display.flip()
 
-        self.rede.close()
+        if self.rede is not None:
+            self.rede.close()
         pygame.quit()
 
     def _refresh_controllers(self) -> None:
@@ -120,11 +152,12 @@ class EnginePygame:
         limpar_ecra(self.screen)
         for platform in self.jogo.platforms:
             desenhar_plataforma(self.screen, platform, self.jogo.camera_y)
-        for pid, (x, y, dead) in self.rede.others.items():
-            if not dead:
-                desenhar_fantasma(
-                    self.screen, x, y, PLAYER_COLORS[pid - 1], self.jogo.camera_y
-                )
+        if self.rede is not None:
+            for pid, (x, y, dead) in self.rede.others.items():
+                if not dead:
+                    desenhar_fantasma(
+                        self.screen, x, y, PLAYER_COLORS[pid - 1], self.jogo.camera_y
+                    )
         for ball in self.jogo.balls:
             desenhar_bola(self.screen, ball, self.jogo.camera_y)
         desenhar_interface(
@@ -133,4 +166,5 @@ class EnginePygame:
             self.jogo.ball.dead,
             self.jogo.won,
             self.font,
+            waiting_for_players=self.online,
         )

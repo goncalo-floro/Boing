@@ -60,11 +60,15 @@ def desenhar_interface(
     dead: bool,
     won: bool,
     font: pygame.font.Font,
+    *,
+    waiting_for_players: bool = True,
 ) -> None:
     screen.blit(font.render(f"Tempo: {tempo:.2f}s", True, (240, 243, 250)), (16, 16))
 
-    if won:
+    if won and waiting_for_players:
         text = f"Chegaste em {tempo:.2f}s! À espera dos outros..."
+    elif won:
+        text = f"Nível concluído em {tempo:.2f}s! Carrega R para recomeçar"
     elif dead:
         text = "Morreste - carrega R para recomeçar"
     else:
@@ -103,7 +107,7 @@ def desenhar_fantasma(
     screen.blit(ghost, (round(x) - radius, round(screen_y) - radius))
 
 
-def desenhar_lobby(
+def desenhar_lobby_online(
     screen: pygame.Surface,
     font: pygame.font.Font,
     player_id: int | None,
@@ -115,7 +119,7 @@ def desenhar_lobby(
     center_x = screen.get_width() / 2
     white = (240, 243, 250)
 
-    title = font.render("Bola Saltitante - Lobby", True, white)
+    title = font.render("Modo online - Lobby", True, white)
     screen.blit(title, title.get_rect(center=(center_x, 120)))
 
     if full:
@@ -146,6 +150,76 @@ def desenhar_lobby(
 
     hint = font.render("Clique ou Enter para começar", True, (150, 155, 175))
     screen.blit(hint, hint.get_rect(center=(center_x, button.bottom + 40)))
+
+
+def desenhar_lobby_principal(
+    screen: pygame.Surface,
+    font: pygame.font.Font,
+    online_button: pygame.Rect,
+    local_button: pygame.Rect,
+    error_message: str | None,
+) -> None:
+    limpar_ecra(screen)
+    center_x = screen.get_width() // 2
+    white = (240, 243, 250)
+
+    title = font.render("Bola Saltitante - Lobby", True, white)
+    screen.blit(title, title.get_rect(center=(center_x, 150)))
+
+    for button, label in (
+        (online_button, "Modo online"),
+        (local_button, "Modo local"),
+    ):
+        color = (
+            (83, 210, 153)
+            if button.collidepoint(pygame.mouse.get_pos())
+            else (60, 110, 150)
+        )
+        pygame.draw.rect(screen, color, button, border_radius=10)
+        text = font.render(label, True, white)
+        screen.blit(text, text.get_rect(center=button.center))
+
+    hint = font.render("Online: O ou 1  |  Local: L ou 2", True, (150, 155, 175))
+    screen.blit(hint, hint.get_rect(center=(center_x, local_button.bottom + 45)))
+
+    if error_message:
+        error = font.render(error_message[:90], True, (255, 130, 130))
+        screen.blit(error, error.get_rect(center=(center_x, screen.get_height() - 55)))
+
+
+def desenhar_resultado_local(
+    screen: pygame.Surface,
+    font: pygame.font.Font,
+    tempo: float,
+    won: bool,
+    retry_button: pygame.Rect,
+    back_button: pygame.Rect,
+) -> None:
+    limpar_ecra(screen)
+    center_x = screen.get_width() // 2
+    title_text = "Nível concluído!" if won else "Nível não concluído"
+    title_color = (120, 240, 170) if won else (255, 130, 130)
+    title = font.render(title_text, True, title_color)
+    screen.blit(title, title.get_rect(center=(center_x, 190)))
+
+    result = font.render(f"Tempo: {tempo:.2f} segundos", True, (240, 243, 250))
+    screen.blit(result, result.get_rect(center=(center_x, 250)))
+
+    for button, label in (
+        (retry_button, "Tentar novamente"),
+        (back_button, "Voltar ao lobby"),
+    ):
+        color = (
+            (83, 210, 153)
+            if button.collidepoint(pygame.mouse.get_pos())
+            else (60, 110, 150)
+        )
+        pygame.draw.rect(screen, color, button, border_radius=10)
+        text = font.render(label, True, (240, 243, 250))
+        screen.blit(text, text.get_rect(center=button.center))
+
+    hint = font.render("R: repetir  |  Esc: voltar ao lobby", True, (150, 155, 175))
+    screen.blit(hint, hint.get_rect(center=(center_x, 490)))
 
 
 def desenhar_scoreboard(
