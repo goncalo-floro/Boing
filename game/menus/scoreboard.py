@@ -59,6 +59,7 @@ class ScoreboardState(Estado):
             engine.font,
             engine.rede.results or [],
             engine.rede.player_id,
+            engine.jogo.map_mode,
             engine.scoreboard_retry_button,
             engine.scoreboard_back_button,
         )

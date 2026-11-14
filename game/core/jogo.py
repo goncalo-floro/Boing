@@ -3,7 +3,11 @@ from pathlib import Path
 from game.core.mapa import DEFAULT_MAP_PATH, carregar_dados_mapa, ler_mapa
 from game.entities.bola import BALL_RADIUS, Bola
 from game.entities.laser import Laser
+from game.entities.plataforma_movivel import PlataformaMovivel
 from game.entities.plataforma import PLAYER_COLORS
+from game.entities.plataforma_inicial import PlataformaInicial
+from game.entities.plataforma_inversa import PlataformaInversa
+from game.entities.plataforma_saltitante import PlataformaSaltitante
 from game.entities.plataforma_vitoria import PlataformaVitoria
 
 
@@ -14,18 +18,38 @@ MAP_CELL_WIDTH = 80
 MAP_CELL_HEIGHT = 65
 MAP_OFFSET_Y = 60
 MAP_PLATFORM_INSET = 6
+CAMERA_TOP_THRESHOLD = WORLD_HEIGHT * 0.3
+CAMERA_BOTTOM_THRESHOLD = WORLD_HEIGHT * 0.7
+CAMERA_LEFT_THRESHOLD = WORLD_WIDTH * 0.3
+CAMERA_RIGHT_THRESHOLD = WORLD_WIDTH * 0.7
 PLAYER_COUNT = 1
 
 class Jogo:
     def __init__(self, map_path: str | Path = DEFAULT_MAP_PATH) -> None:
+        dados_mapa = carregar_dados_mapa(map_path)
+        self.map_mode = dados_mapa.modo
+        self.world_width = len(dados_mapa.celulas[0]) * MAP_CELL_WIDTH
+        self.max_camera_x = max(0, self.world_width - WORLD_WIDTH)
+        self.max_camera_y = max(
+            0,
+            MAP_OFFSET_Y + len(dados_mapa.celulas) * MAP_CELL_HEIGHT - WORLD_HEIGHT,
+        )
         self.platforms = ler_mapa(
-            carregar_dados_mapa(map_path),
+            dados_mapa.celulas,
             MAP_CELL_WIDTH,
             MAP_CELL_HEIGHT,
             deslocamento_y=MAP_OFFSET_Y,
             margem_plataforma=MAP_PLATFORM_INSET,
         )
-        plataformas_iniciais = [
+        plataformas_definidas = [
+            platform
+            for platform in self.platforms
+            if isinstance(platform, PlataformaInicial)
+        ]
+        if len(plataformas_definidas) > 1:
+            raise ValueError("O mapa só pode ter uma plataforma inicial (-1).")
+
+        plataformas_iniciais = plataformas_definidas or [
             platform
             for platform in self.platforms
             if platform.shared
@@ -41,6 +65,7 @@ class Jogo:
             color=PLAYER_COLORS[0],
         )
         self.balls = [self.ball]
+        self.camera_x = 0.0
         self.camera_y = 0.0
         self.won = False
         self.ball.jump()
@@ -49,28 +74,55 @@ class Jogo:
         if self.ball.dead or self.won:
             return
 
+        for platform in self.platforms:
+            if isinstance(platform, PlataformaMovivel):
+                platform.update(dt)
+
         self.ball.x = max(
             self.ball.radius,
-            min(WORLD_WIDTH - self.ball.radius, self.ball.x),
+            min(self.world_width - self.ball.radius, self.ball.x),
         )
 
         old_bottom = self.ball.y + self.ball.radius
+        old_top = self.ball.y - self.ball.radius
         self.ball.update(dt)
         new_bottom = self.ball.y + self.ball.radius
+        new_top = self.ball.y - self.ball.radius
 
         active_platforms = tuple(
             platform for platform in self.platforms if not platform.destroyed
         )
-        if self.ball.velocity_y > 0:
+        hit_inverted_underside = False
+        if self.ball.velocity_y < 0:
             for platform in active_platforms:
-                if isinstance(platform, Laser):
+                if not isinstance(platform, PlataformaInversa):
                     continue
+                platform_left = min(platform.x, platform.previous_x)
+                platform_right = max(platform.x, platform.previous_x) + platform.width
                 if (
                     platform.player_mask & 1
-                    and old_bottom <= platform.y
+                    and old_top >= platform.previous_y + platform.height
+                    and new_top <= platform.y + platform.height
+                    and self.ball.x + self.ball.radius > platform_left
+                    and self.ball.x - self.ball.radius < platform_right
+                ):
+                    self.ball.y = platform.y + platform.height + self.ball.radius
+                    self.ball.velocity_y = abs(self.ball.velocity_y)
+                    hit_inverted_underside = True
+                    break
+
+        if self.ball.velocity_y > 0 and not hit_inverted_underside:
+            for platform in active_platforms:
+                if isinstance(platform, (Laser, PlataformaInversa)):
+                    continue
+                platform_left = min(platform.x, platform.previous_x)
+                platform_right = max(platform.x, platform.previous_x) + platform.width
+                if (
+                    platform.player_mask & 1
+                    and old_bottom <= platform.previous_y
                     and new_bottom >= platform.y
-                    and self.ball.x + self.ball.radius > platform.x
-                    and self.ball.x - self.ball.radius < platform.x + platform.width
+                    and self.ball.x + self.ball.radius > platform_left
+                    and self.ball.x - self.ball.radius < platform_right
                 ):
                     self.ball.y = platform.y - self.ball.radius
                     if isinstance(platform, PlataformaVitoria):
@@ -79,7 +131,10 @@ class Jogo:
                     if not platform.shared:
                         platform.player_mask &= ~1
                         platform.destroyed = platform.player_mask == 0
-                    self.ball.jump()
+                    jump_multiplier = (
+                        1.5 if isinstance(platform, PlataformaSaltitante) else 1.0
+                    )
+                    self.ball.jump(jump_multiplier)
                     break
 
         if any(
@@ -92,10 +147,23 @@ class Jogo:
         ):
             self.ball.dead = True
 
-        self.camera_y = min(
-            self.camera_y,
-            self.ball.y - WORLD_HEIGHT * 0.4,
-        )
+        ball_screen_y = self.ball.y - self.camera_y
+        if ball_screen_y < CAMERA_TOP_THRESHOLD:
+            self.camera_y = self.ball.y - CAMERA_TOP_THRESHOLD
+        elif ball_screen_y > CAMERA_BOTTOM_THRESHOLD:
+            self.camera_y = min(
+                self.ball.y - CAMERA_BOTTOM_THRESHOLD,
+                self.max_camera_y,
+            )
+
+        ball_screen_x = self.ball.x - self.camera_x
+        if ball_screen_x < CAMERA_LEFT_THRESHOLD:
+            self.camera_x = max(0, self.ball.x - CAMERA_LEFT_THRESHOLD)
+        elif ball_screen_x > CAMERA_RIGHT_THRESHOLD:
+            self.camera_x = min(
+                self.ball.x - CAMERA_RIGHT_THRESHOLD,
+                self.max_camera_x,
+            )
 
         if self.ball.y - self.camera_y > WORLD_HEIGHT + self.ball.radius:
             self.ball.dead = True

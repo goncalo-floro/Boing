@@ -19,6 +19,8 @@ class Plataforma:
     ) -> None:
         self.x = x
         self.y = y
+        self.previous_x = x
+        self.previous_y = y
         self.width = width
         self.height = 18
         self.player_mask = player_mask

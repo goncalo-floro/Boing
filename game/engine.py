@@ -157,15 +157,30 @@ class EnginePygame:
     def _draw(self, tempo: float) -> None:
         limpar_ecra(self.screen)
         for platform in self.jogo.platforms:
-            desenhar_plataforma(self.screen, platform, self.jogo.camera_y)
+            desenhar_plataforma(
+                self.screen,
+                platform,
+                self.jogo.camera_y,
+                self.jogo.camera_x,
+            )
         if self.rede is not None:
             for pid, (x, y, dead) in self.rede.others.items():
                 if not dead:
                     desenhar_fantasma(
-                        self.screen, x, y, PLAYER_COLORS[pid - 1], self.jogo.camera_y
+                        self.screen,
+                        x,
+                        y,
+                        PLAYER_COLORS[pid - 1],
+                        self.jogo.camera_y,
+                        camera_x=self.jogo.camera_x,
                     )
         for ball in self.jogo.balls:
-            desenhar_bola(self.screen, ball, self.jogo.camera_y)
+            desenhar_bola(
+                self.screen,
+                ball,
+                self.jogo.camera_y,
+                self.jogo.camera_x,
+            )
         desenhar_interface(
             self.screen,
             tempo,

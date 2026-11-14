@@ -2,7 +2,10 @@ import pygame
 
 from game.entities.bola import Bola
 from game.entities.laser import Laser
+from game.entities.plataforma_movivel import PlataformaMovivel
 from game.entities.plataforma import PLAYER_COLORS, Plataforma
+from game.entities.plataforma_inversa import PlataformaInversa
+from game.entities.plataforma_saltitante import PlataformaSaltitante
 from game.entities.plataforma_vitoria import PlataformaVitoria
 
 
@@ -17,12 +20,13 @@ def desenhar_plataforma(
     screen: pygame.Surface,
     platform: Plataforma,
     camera_y: float,
+    camera_x: float = 0.0,
 ) -> None:
     if platform.destroyed:
         return
 
     platform_rect = pygame.Rect(
-        round(platform.x),
+        round(platform.x - camera_x),
         round(platform.y - camera_y),
         platform.width,
         platform.height,
@@ -31,6 +35,12 @@ def desenhar_plataforma(
         color = (255, 65, 75)
     elif isinstance(platform, PlataformaVitoria):
         color = (255, 205, 70)
+    elif isinstance(platform, PlataformaSaltitante):
+        color = (190, 120, 255)
+    elif isinstance(platform, PlataformaInversa):
+        color = (255, 155, 90)
+    elif isinstance(platform, PlataformaMovivel):
+        color = (80, 210, 220)
     elif platform.shared:
         color = (190, 195, 210)
     elif platform.player_mask & 1:
@@ -45,11 +55,12 @@ def desenhar_bola(
     screen: pygame.Surface,
     ball: Bola,
     camera_y: float,
+    camera_x: float = 0.0,
 ) -> None:
     pygame.draw.circle(
         screen,
         ball.color,
-        (round(ball.x), round(ball.y - camera_y)),
+        (round(ball.x - camera_x), round(ball.y - camera_y)),
         ball.radius,
     )
 
@@ -89,22 +100,46 @@ def desenhar_fantasma(
     color: tuple[int, int, int],
     camera_y: float,
     radius: int = 18,
+    camera_x: float = 0.0,
 ) -> None:
     """Bola de um adversário: semi-transparente e sem o mapa dele."""
+    screen_x = x - camera_x
     screen_y = y - camera_y
-    if screen_y < -radius or screen_y > screen.get_height() + radius:
-        # Fora do ecrã: seta na borda a indicar onde está o adversário.
+    outside_x = screen_x < -radius or screen_x > screen.get_width() + radius
+    outside_y = screen_y < -radius or screen_y > screen.get_height() + radius
+    if outside_x or outside_y:
         arrow = pygame.Surface((24, 14), pygame.SRCALPHA)
-        above = screen_y < 0
-        points = [(12, 0), (0, 14), (24, 14)] if above else [(0, 0), (24, 0), (12, 14)]
-        pygame.draw.polygon(arrow, (*color, 170), points)
-        arrow_y = 6 if above else screen.get_height() - 20
-        screen.blit(arrow, (round(x) - 12, arrow_y))
+        if outside_y:
+            above = screen_y < 0
+            points = (
+                [(12, 0), (0, 14), (24, 14)]
+                if above
+                else [(0, 0), (24, 0), (12, 14)]
+            )
+            pygame.draw.polygon(arrow, (*color, 170), points)
+            arrow_x = min(max(round(screen_x) - 12, 0), screen.get_width() - 24)
+            arrow_y = 6 if above else screen.get_height() - 20
+            screen.blit(arrow, (arrow_x, arrow_y))
+        else:
+            arrow = pygame.Surface((14, 24), pygame.SRCALPHA)
+            left = screen_x < 0
+            points = (
+                [(0, 12), (14, 0), (14, 24)]
+                if left
+                else [(0, 0), (14, 12), (0, 24)]
+            )
+            pygame.draw.polygon(arrow, (*color, 170), points)
+            arrow_x = 4 if left else screen.get_width() - 18
+            arrow_y = min(
+                max(round(screen_y) - 12, 0),
+                screen.get_height() - 24,
+            )
+            screen.blit(arrow, (arrow_x, arrow_y))
         return
 
     ghost = pygame.Surface((radius * 2, radius * 2), pygame.SRCALPHA)
     pygame.draw.circle(ghost, (*color, GHOST_ALPHA), (radius, radius), radius)
-    screen.blit(ghost, (round(x) - radius, round(screen_y) - radius))
+    screen.blit(ghost, (round(screen_x) - radius, round(screen_y) - radius))
 
 
 def desenhar_lobby_online(
@@ -243,6 +278,7 @@ def desenhar_scoreboard(
     font: pygame.font.Font,
     results: list[tuple[int, float]],
     player_id: int | None,
+    map_mode: str,
     retry_button: pygame.Rect,
     back_button: pygame.Rect,
 ) -> None:
@@ -250,14 +286,17 @@ def desenhar_scoreboard(
     center_x = screen.get_width() / 2
     white = (240, 243, 250)
 
-    title = font.render("Leaderboard", True, white)
+    title_text = "Co-op victory!" if map_mode == "coop" else "Leaderboard"
+    title = font.render(title_text, True, white)
     screen.blit(title, title.get_rect(center=(center_x, 110)))
 
-    for place, (pid, tempo) in enumerate(results, start=1):
+    displayed_results = results if map_mode == "competition" else sorted(results)
+    for place, (pid, tempo) in enumerate(displayed_results, start=1):
         y = 180 + (place - 1) * 60
         color = white if pid == player_id else (170, 175, 195)
         pygame.draw.circle(screen, PLAYER_COLORS[pid - 1], (round(center_x - 150), y), 18)
-        name = f"{place}. Player {pid}" + (" (you)" if pid == player_id else "")
+        prefix = f"{place}. " if map_mode == "competition" else ""
+        name = prefix + f"Player {pid}" + (" (you)" if pid == player_id else "")
         screen.blit(font.render(name, True, color), (center_x - 115, y - 11))
         time_text = font.render(f"{tempo:.2f}s", True, color)
         screen.blit(time_text, time_text.get_rect(midright=(center_x + 190, y)))
