@@ -22,9 +22,11 @@ class Bola:
         self.dead = False
         self.velocity_y = 0.0
 
-    def jump(self) -> None:
+    def jump(self, height_multiplier: float = 1.0) -> None:
         if not self.dead:
-            self.velocity_y = -math.sqrt(2 * GRAVITY * self.jump_height)
+            self.velocity_y = -math.sqrt(
+                2 * GRAVITY * self.jump_height * height_multiplier
+            )
 
     def move(self, dx: float) -> None:
         if not self.dead:

@@ -1,15 +1,21 @@
 import time
 
 from game.menus.estado import Estado
+from game.menus.local_result import LocalResultState
 from game.menus.scoreboard import ScoreboardState
 
 
 class PlayingState(Estado):
+    def __init__(self, engine, *, initialize_game: bool = True) -> None:
+        super().__init__(engine)
+        self.initialize_game = initialize_game
+
     def enter(self) -> None:
         # O tempo conta desde o START e não recomeça quando se morre (R).
         self.start_time = time.perf_counter()
         self.tempo = 0.0
-        self.engine.new_game()
+        if self.initialize_game:
+            self.engine.new_game()
 
     def update(self, dt: float) -> None:
         engine = self.engine
@@ -17,16 +23,24 @@ class PlayingState(Estado):
         engine._process_input(dt)
         engine._process_controllers(dt)
         engine.jogo.update(dt)
-        engine.rede.send_position(engine.jogo.ball)
 
-        if engine.jogo.won:
-            engine.rede.send_finish(self.tempo)
+        if engine.online:
+            if engine.rede is None:
+                raise RuntimeError("Online mode has no server connection.")
+            engine.rede.send_position(engine.jogo.ball)
+            if engine.jogo.won:
+                engine.rede.send_finish(self.tempo)
+            else:
+                self.tempo = time.perf_counter() - self.start_time
+
+            if engine.rede.results is not None:
+                engine.change_state(ScoreboardState(engine))
         else:
             self.tempo = time.perf_counter() - self.start_time
-
-        # O servidor manda a classificação quando todos chegaram ao fim.
-        if engine.rede.results is not None:
-            engine.change_state(ScoreboardState(engine))
+            if engine.jogo.won or engine.jogo.ball.dead:
+                engine.change_state(
+                    LocalResultState(engine, self.tempo, engine.jogo.won)
+                )
 
     def draw(self) -> None:
         self.engine._draw(self.tempo)

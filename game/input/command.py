@@ -46,5 +46,127 @@ class Restart(Command):
         self.receiver = receiver
 
     def execute(self, dt):
-        if self.receiver.jogo.ball.dead:
+        if self.receiver.jogo.ball.dead or self.receiver.jogo.won:
             self.receiver.new_game()
+
+
+class SelectOnlineMode(Command):
+    def __init__(self, receiver):
+        self.receiver = receiver
+
+    def execute(self, dt):
+        try:
+            self.receiver.start_online()
+        except OSError as error:
+            self.receiver.state.error_message = (
+                f"Could not start online mode: {error}"
+            )
+
+
+class SelectLocalMap(Command):
+    def __init__(self, receiver):
+        self.receiver = receiver
+
+    def execute(self, dt):
+        try:
+            import tkinter as tk
+            from tkinter import filedialog
+        except ImportError as error:
+            self.receiver.state.error_message = (
+                f"Could not open the file picker: {error}"
+            )
+            return
+
+        try:
+            root = tk.Tk()
+            root.withdraw()
+            try:
+                map_path = filedialog.askopenfilename(
+                    parent=root,
+                    title="Select a map",
+                    filetypes=(
+                        ("CSV files", "*.csv"),
+                        ("All files", "*.*"),
+                    ),
+                )
+            finally:
+                root.destroy()
+        except tk.TclError as error:
+            self.receiver.state.error_message = (
+                f"Could not open the file picker: {error}"
+            )
+            return
+
+        if not map_path:
+            return
+
+        try:
+            self.receiver.start_local_game(map_path)
+        except (OSError, ValueError) as error:
+            self.receiver.state.error_message = (
+                f"Could not load map: {error}"
+            )
+
+
+class StartOnlineGame(Command):
+    def __init__(self, receiver):
+        self.receiver = receiver
+
+    def execute(self, dt):
+        if self.receiver.rede is None:
+            raise RuntimeError("No server connection is available.")
+        self.receiver.rede.start()
+
+
+class EnterOnlineGame(Command):
+    def __init__(self, receiver):
+        self.receiver = receiver
+
+    def execute(self, dt):
+        from game.menus.jogo import PlayingState
+
+        self.receiver.change_state(PlayingState(self.receiver))
+
+
+class RetryLocalGame(Command):
+    def __init__(self, receiver):
+        self.receiver = receiver
+
+    def execute(self, dt):
+        self.receiver.start_local_game(self.receiver.map_path)
+
+
+class BackToLobby(Command):
+    def __init__(self, receiver):
+        self.receiver = receiver
+
+    def execute(self, dt):
+        from game.core.mapa import DEFAULT_MAP_PATH
+        from game.menus.lobby import LobbyState
+
+        if self.receiver.rede is not None:
+            self.receiver.rede.close()
+            self.receiver.rede = None
+        self.receiver.online = False
+        self.receiver.map_path = DEFAULT_MAP_PATH
+        self.receiver.change_state(LobbyState(self.receiver))
+
+
+class RestartOnlineGame(Command):
+    def __init__(self, receiver):
+        self.receiver = receiver
+
+    def execute(self, dt):
+        if self.receiver.rede is None:
+            raise RuntimeError("No server connection is available.")
+        self.receiver.rede.restart()
+
+
+class ReturnToOnlineMode(Command):
+    def __init__(self, receiver):
+        self.receiver = receiver
+
+    def execute(self, dt):
+        from game.menus.online_mode import OnlineModeState
+
+        self.receiver.change_state(OnlineModeState(self.receiver))
