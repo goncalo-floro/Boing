@@ -30,6 +30,14 @@ PLAYER_KEYS = [
     {pygame.K_KP4: "left", pygame.K_KP6: "right"},
 ]
 
+# Dive é edge-triggered (KEYDOWN), para não repetir enquanto a tecla está premida.
+PLAYER_DIVE_KEYS = {
+    pygame.K_s: 0,
+    pygame.K_DOWN: 1,
+    pygame.K_k: 2,
+    pygame.K_KP5: 3,
+}
+
 # Os eixos do controller vão de -32768 a 32767.
 CONTROLLER_DEADZONE = 16000
 
@@ -43,6 +51,7 @@ class EnginePygame:
         self.font = pygame.font.Font(None, 32)
         controller.init()
         self.controllers: list[controller.Controller] = []
+        self._controller_dive_held: set[int] = set()
         self.running = True
         self.host = host
         self.online = False
@@ -121,6 +130,10 @@ class EnginePygame:
                     self.input_handler.execute("quit", dt)
                 elif event.key == pygame.K_r:
                     self.input_handler.execute("restart", dt)
+                elif event.key in PLAYER_DIVE_KEYS:
+                    self.input_handler.execute(
+                        "dive", dt, PLAYER_DIVE_KEYS[event.key]
+                    )
             elif event.type == pygame.CONTROLLERBUTTONDOWN:
                 if event.button == pygame.CONTROLLER_BUTTON_START:
                     self.input_handler.execute("restart", dt)
@@ -139,6 +152,14 @@ class EnginePygame:
 
     def _process_controllers(self, dt: float) -> None:
         for player, pad in enumerate(self.controllers):
+            dive_down = bool(pad.get_button(pygame.CONTROLLER_BUTTON_A))
+            if dive_down and player not in self._controller_dive_held:
+                self.input_handler.execute("dive", dt, player)
+            if dive_down:
+                self._controller_dive_held.add(player)
+            else:
+                self._controller_dive_held.discard(player)
+
             x = pad.get_axis(pygame.CONTROLLER_AXIS_LEFTX)
 
             if x < -CONTROLLER_DEADZONE or pad.get_button(

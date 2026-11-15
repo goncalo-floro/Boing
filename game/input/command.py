@@ -33,6 +33,14 @@ class Right(MoveCommand):
         super().__init__(receiver, PLAYER_SPEED)
 
 
+class Dive(Command):
+    def __init__(self, receiver):
+        self.receiver = receiver
+
+    def execute(self, dt):
+        self.receiver.dive()
+
+
 class Quit(Command):
     def __init__(self, receiver):
         self.receiver = receiver

@@ -1,6 +1,6 @@
 from collections.abc import Mapping
 
-from game.input.command import Command, Left, Quit, Restart, Right
+from game.input.command import Command, Dive, Left, Quit, Restart, Right
 
 
 MAX_PLAYERS = 4
@@ -23,7 +23,7 @@ class InputHandler:
         if commands is not None:
             self.commands.update(commands)
         self.player_commands = [
-            {"left": Left(ball), "right": Right(ball)}
+            {"left": Left(ball), "right": Right(ball), "dive": Dive(ball)}
             for ball in balls
         ]
 
