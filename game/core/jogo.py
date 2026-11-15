@@ -134,7 +134,7 @@ class Jogo:
                     jump_multiplier = (
                         1.5 if isinstance(platform, PlataformaSaltitante) else 1.0
                     )
-                    self.ball.jump(jump_multiplier)
+                    self.ball.land(jump_multiplier)
                     break
 
         if any(

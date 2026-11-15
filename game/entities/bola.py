@@ -1,5 +1,7 @@
 import math
 
+from game.entities.estados_bola import EstadoBola, Morto, Normal
+
 
 GRAVITY = 1500.0
 BALL_RADIUS = 18
@@ -19,8 +21,25 @@ class Bola:
         self.jump_height = jump_height
         self.radius = radius
         self.color = color
-        self.dead = False
         self.velocity_y = 0.0
+        self.state: EstadoBola = Normal()
+        self.state.enter(self)
+
+    def change_state(self, new_state: EstadoBola) -> None:
+        self.state.exit(self)
+        self.state = new_state
+        self.state.enter(self)
+
+    @property
+    def dead(self) -> bool:
+        return isinstance(self.state, Morto)
+
+    @dead.setter
+    def dead(self, value: bool) -> None:
+        if value and not self.dead:
+            self.change_state(Morto())
+        elif not value and self.dead:
+            self.change_state(Normal())
 
     def jump(self, height_multiplier: float = 1.0) -> None:
         if not self.dead:
@@ -28,10 +47,19 @@ class Bola:
                 2 * GRAVITY * self.jump_height * height_multiplier
             )
 
-    def move(self, dx: float) -> None:
-        if not self.dead:
-            self.x += dx
+    def land(self, platform_mult: float = 1.0) -> None:
+        """Chamado pelo Jogo quando a bola aterra numa plataforma."""
+        self.state.on_land(self, platform_mult)
 
-    def update(self, dt: float) -> None:
+    def dive(self) -> None:
+        self.state.on_dive(self)
+
+    def move(self, dx: float) -> None:
+        self.x += dx * self.state.horizontal_factor
+
+    def apply_gravity(self, dt: float) -> None:
         self.velocity_y += GRAVITY * dt
         self.y += self.velocity_y * dt
+
+    def update(self, dt: float) -> None:
+        self.state.update(self, dt)
