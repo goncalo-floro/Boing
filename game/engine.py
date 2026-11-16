@@ -73,11 +73,33 @@ class EnginePygame:
         self.scoreboard_retry_button.center = (WORLD_WIDTH // 2 - 120, 455)
         self.scoreboard_back_button = pygame.Rect(0, 0, 220, 56)
         self.scoreboard_back_button.center = (WORLD_WIDTH // 2 + 120, 455)
+        self.states: list[Estado] = []
         self.change_state(LobbyState(self))
 
+    @property
+    def state(self) -> Estado:
+        """Estado ativo: o topo da pilha."""
+        return self.states[-1]
+
     def change_state(self, state: Estado) -> None:
-        self.state = state
-        self.state.enter()
+        """Substitui toda a pilha pelo novo estado."""
+        while self.states:
+            self.states.pop().exit()
+        self.states.append(state)
+        state.enter()
+
+    def push_state(self, state: Estado) -> None:
+        """Coloca um estado por cima do atual (ex.: pausa), sem o terminar."""
+        self.state.pause()
+        self.states.append(state)
+        state.enter()
+
+    def pop_state(self) -> None:
+        """Remove o estado do topo e retoma o que estava por baixo."""
+        if len(self.states) < 2:
+            raise RuntimeError("Cannot pop the last state.")
+        self.states.pop().exit()
+        self.state.resume()
 
     def new_game(self) -> None:
         self.jogo = Jogo(self.map_path)
