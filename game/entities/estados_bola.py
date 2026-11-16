@@ -5,6 +5,7 @@ tecla de dive e aterrar numa plataforma.
 """
 DIVE_SPEED = 1300.0
 DIVE_HORIZONTAL_FACTOR = 0.5
+HIGH_JUMP_MULT = 1.5
 
 
 class EstadoBola:
@@ -38,7 +39,7 @@ def saltar(ball, platform_mult: float) -> None:
 
 
 class Subir(EstadoBola):
-    """A bola está a subir: ainda não pode fazer dive."""
+    """A bola está a subir. Passa a Descer no topo do salto."""
 
     name = "rising"
 
@@ -47,30 +48,44 @@ class Subir(EstadoBola):
         if ball.velocity_y >= 0:
             ball.change_state(Descer())
 
+    def on_dive(self, ball) -> None:
+        ball.change_state(Diving())
+
     def on_land(self, ball, platform_mult: float) -> None:
         saltar(ball, platform_mult)
 
 
+class HighJump(Subir):
+    """Salto alto depois de um dive. No resto comporta-se como o Subir."""
+
+    name = "high_jump"
+
+    def __init__(self, platform_mult: float = 1.0) -> None:
+        self.platform_mult = platform_mult
+
+    def enter(self, ball) -> None:
+        ball.jump(self.platform_mult * HIGH_JUMP_MULT)
+
+
 class Descer(EstadoBola):
-    """A bola está a descer: já pode fazer dive."""
+    """A bola está a descer."""
 
     name = "falling"
 
     def on_dive(self, ball) -> None:
-        ball.change_state(Diving(1))
+        ball.change_state(Diving())
 
     def on_land(self, ball, platform_mult: float) -> None:
         saltar(ball, platform_mult)
 
 
 class Diving(EstadoBola):
-    """Queda rápida a pique. `level` indica o passo do combo (1 ou 2)."""
+    """Queda rápida a pique."""
 
     name = "diving"
     horizontal_factor = DIVE_HORIZONTAL_FACTOR
 
-    def __init__(self, level: int = 1) -> None:
-        self.level = level
+    def __init__(self) -> None:
         self.pierced = False
 
     def enter(self, ball) -> None:
@@ -88,7 +103,8 @@ class Diving(EstadoBola):
         ball.y += ball.velocity_y * dt
 
     def on_land(self, ball, platform_mult: float) -> None:
-        saltar(ball, platform_mult)
+        # Todo o dive acaba num salto alto, seja qual for a plataforma.
+        ball.change_state(HighJump(platform_mult))
 
 
 class Morto(EstadoBola):
