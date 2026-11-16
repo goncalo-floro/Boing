@@ -1,6 +1,7 @@
 import pygame
 
 from game.entities.bola import Bola
+from game.entities.estados_bola import Diving
 from game.entities.laser import Laser
 from game.entities.plataforma_movivel import PlataformaMovivel
 from game.entities.plataforma import PLAYER_COLORS, Plataforma
@@ -57,12 +58,18 @@ def desenhar_bola(
     camera_y: float,
     camera_x: float = 0.0,
 ) -> None:
-    pygame.draw.circle(
-        screen,
-        ball.color,
-        (round(ball.x - camera_x), round(ball.y - camera_y)),
-        ball.radius,
-    )
+    cx = round(ball.x - camera_x)
+    cy = round(ball.y - camera_y)
+    r = ball.radius
+
+    if isinstance(ball.state, Diving):
+        # Bola esticada na vertical durante o dive.
+        stretched = pygame.Rect(0, 0, round(r * 1.5), round(r * 2.5))
+        stretched.center = (cx, cy)
+        pygame.draw.ellipse(screen, ball.color, stretched)
+        return
+
+    pygame.draw.circle(screen, ball.color, (cx, cy), r)
 
 
 def desenhar_interface(
