@@ -31,14 +31,36 @@ class EstadoBola:
         return False
 
 
-class Normal(EstadoBola):
-    name = "normal"
+def saltar(ball, platform_mult: float) -> None:
+    """Salto normal ao aterrar: a bola volta a subir."""
+    ball.change_state(Subir())
+    ball.jump(platform_mult)
+
+
+class Subir(EstadoBola):
+    """A bola está a subir: ainda não pode fazer dive."""
+
+    name = "rising"
+
+    def update(self, ball, dt: float) -> None:
+        ball.apply_gravity(dt)
+        if ball.velocity_y >= 0:
+            ball.change_state(Descer())
+
+    def on_land(self, ball, platform_mult: float) -> None:
+        saltar(ball, platform_mult)
+
+
+class Descer(EstadoBola):
+    """A bola está a descer: já pode fazer dive."""
+
+    name = "falling"
 
     def on_dive(self, ball) -> None:
         ball.change_state(Diving(1))
 
     def on_land(self, ball, platform_mult: float) -> None:
-        ball.jump(platform_mult)
+        saltar(ball, platform_mult)
 
 
 class Diving(EstadoBola):
@@ -66,8 +88,7 @@ class Diving(EstadoBola):
         ball.y += ball.velocity_y * dt
 
     def on_land(self, ball, platform_mult: float) -> None:
-        ball.change_state(Normal())
-        ball.jump(platform_mult)
+        saltar(ball, platform_mult)
 
 
 class Morto(EstadoBola):

@@ -1,6 +1,6 @@
 import math
 
-from game.entities.estados_bola import EstadoBola, Morto, Normal
+from game.entities.estados_bola import EstadoBola, Morto, Subir
 
 
 GRAVITY = 1500.0
@@ -22,7 +22,7 @@ class Bola:
         self.radius = radius
         self.color = color
         self.velocity_y = 0.0
-        self.state: EstadoBola = Normal()
+        self.state: EstadoBola = Subir()
         self.state.enter(self)
 
     def change_state(self, new_state: EstadoBola) -> None:
@@ -39,7 +39,7 @@ class Bola:
         if value and not self.dead:
             self.change_state(Morto())
         elif not value and self.dead:
-            self.change_state(Normal())
+            self.change_state(Subir())
 
     def jump(self, height_multiplier: float = 1.0) -> None:
         if not self.dead:
