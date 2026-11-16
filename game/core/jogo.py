@@ -124,13 +124,15 @@ class Jogo:
                     and self.ball.x + self.ball.radius > platform_left
                     and self.ball.x - self.ball.radius < platform_right
                 ):
+                    if not platform.shared:
+                        platform.player_mask &= ~1
+                        platform.destroyed = platform.player_mask == 0
+                        if self.ball.pierce():
+                            continue
                     self.ball.y = platform.y - self.ball.radius
                     if isinstance(platform, PlataformaVitoria):
                         self.won = True
                         return
-                    if not platform.shared:
-                        platform.player_mask &= ~1
-                        platform.destroyed = platform.player_mask == 0
                     jump_multiplier = (
                         1.5 if isinstance(platform, PlataformaSaltitante) else 1.0
                     )

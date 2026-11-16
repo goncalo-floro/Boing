@@ -51,6 +51,10 @@ class Bola:
         """Chamado pelo Jogo quando a bola aterra numa plataforma."""
         self.state.on_land(self, platform_mult)
 
+    def pierce(self) -> bool:
+        """Chamado pelo Jogo ao bater numa plataforma partível."""
+        return self.state.on_pierce(self)
+
     def dive(self) -> None:
         self.state.on_dive(self)
 
