@@ -17,11 +17,26 @@ class PlayingState(Estado):
         if self.initialize_game:
             self.engine.new_game()
 
+    def pause(self) -> None:
+        self.paused_at = time.perf_counter()
+
+    def resume(self) -> None:
+        # Em local o tempo em pausa não conta; online o jogo nunca parou.
+        if not self.engine.online:
+            self.start_time += time.perf_counter() - self.paused_at
+
     def update(self, dt: float) -> None:
         engine = self.engine
         engine._process_events(dt)
+        if engine.state is not self:
+            return  # pausa empilhada ou mudança de estado
         engine._process_input(dt)
         engine._process_controllers(dt)
+        self.simulate(dt)
+
+    def simulate(self, dt: float) -> None:
+        """Avança o jogo sem ler input (também usado pelo menu online)."""
+        engine = self.engine
         engine.jogo.update(dt)
 
         if engine.online:

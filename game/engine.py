@@ -73,6 +73,12 @@ class EnginePygame:
         self.scoreboard_retry_button.center = (WORLD_WIDTH // 2 - 120, 455)
         self.scoreboard_back_button = pygame.Rect(0, 0, 220, 56)
         self.scoreboard_back_button.center = (WORLD_WIDTH // 2 + 120, 455)
+        self.pause_resume_button = pygame.Rect(0, 0, 240, 56)
+        self.pause_resume_button.center = (WORLD_WIDTH // 2, 270)
+        self.pause_lobby_button = pygame.Rect(0, 0, 240, 56)
+        self.pause_lobby_button.center = (WORLD_WIDTH // 2, 340)
+        self.pause_quit_button = pygame.Rect(0, 0, 240, 56)
+        self.pause_quit_button.center = (WORLD_WIDTH // 2, 410)
         self.states: list[Estado] = []
         self.change_state(LobbyState(self))
 
@@ -144,12 +150,13 @@ class EnginePygame:
         ]
 
     def _process_events(self, dt: float) -> None:
+        state_at_start = self.state
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 self.input_handler.execute("quit", dt)
             elif event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
-                    self.input_handler.execute("quit", dt)
+                    self.input_handler.execute("pause", dt)
                 elif event.key == pygame.K_r:
                     self.input_handler.execute("restart", dt)
                 elif event.key in PLAYER_DIVE_KEYS:
@@ -158,12 +165,18 @@ class EnginePygame:
                     )
             elif event.type == pygame.CONTROLLERBUTTONDOWN:
                 if event.button == pygame.CONTROLLER_BUTTON_START:
-                    self.input_handler.execute("restart", dt)
+                    
+                    if self.jogo.ball.dead or self.jogo.won:
+                        self.input_handler.execute("restart", dt)
+                    else:
+                        self.input_handler.execute("pause", dt)
             elif event.type in (
                 pygame.CONTROLLERDEVICEADDED,
                 pygame.CONTROLLERDEVICEREMOVED,
             ):
                 self._refresh_controllers()
+            if self.state is not state_at_start:
+                return  
 
     def _process_input(self, dt: float) -> None:
         keys = pygame.key.get_pressed()

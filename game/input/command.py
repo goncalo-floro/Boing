@@ -58,6 +58,31 @@ class Restart(Command):
             self.receiver.new_game()
 
 
+class PauseGame(Command):
+    def __init__(self, receiver):
+        self.receiver = receiver
+
+    def execute(self, dt):
+        from game.menus.jogo import PlayingState
+        from game.menus.pause import PauseState
+
+        engine = self.receiver
+        if not isinstance(engine.state, PlayingState):
+            return
+        # Em local, morrer/ganhar já leva ao ecrã de resultado.
+        if not engine.online and (engine.jogo.ball.dead or engine.jogo.won):
+            return
+        engine.push_state(PauseState(engine))
+
+
+class ResumeGame(Command):
+    def __init__(self, receiver):
+        self.receiver = receiver
+
+    def execute(self, dt):
+        self.receiver.pop_state()
+
+
 class SelectOnlineMode(Command):
     def __init__(self, receiver):
         self.receiver = receiver

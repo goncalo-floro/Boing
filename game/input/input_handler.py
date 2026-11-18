@@ -1,6 +1,7 @@
 from collections.abc import Mapping
 
-from game.input.command import Command, Dive, Left, Quit, Restart, Right
+from game.input.command import Command, Dive, Left, Quit, Restart, Right, PauseGame
+
 
 
 MAX_PLAYERS = 4
@@ -19,6 +20,7 @@ class InputHandler:
         self.commands = {
             "quit": Quit(engine),
             "restart": Restart(engine),
+            "pause": PauseGame(engine),
         }
         if commands is not None:
             self.commands.update(commands)

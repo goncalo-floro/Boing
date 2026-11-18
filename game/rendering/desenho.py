@@ -97,6 +97,47 @@ def desenhar_interface(
         message.get_rect(center=(screen.get_width() / 2, screen.get_height() / 2)),
     )
 
+
+def desenhar_pausa(
+    screen: pygame.Surface,
+    font: pygame.font.Font,
+    frozen: bool,
+    resume_button: pygame.Rect,
+    lobby_button: pygame.Rect,
+    quit_button: pygame.Rect,
+) -> None:
+    white = (240, 243, 250)
+    if frozen:
+        overlay = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
+        overlay.fill((0, 0, 0, 150))
+        screen.blit(overlay, (0, 0))
+        title = font.render("Paused", True, white)
+        screen.blit(
+            title,
+            title.get_rect(center=(resume_button.centerx, resume_button.top - 40)),
+        )
+    else:
+        # Online: só um painel atrás dos botões, o jogo continua visível.
+        box = resume_button.union(quit_button).inflate(40, 40)
+        panel = pygame.Surface(box.size, pygame.SRCALPHA)
+        panel.fill((0, 0, 0, 170))
+        screen.blit(panel, box)
+
+    for button, label in (
+        (resume_button, "Back to game"),
+        (lobby_button, "Back to lobby"),
+        (quit_button, "Quit game"),
+    ):
+        color = (
+            (83, 210, 153)
+            if button.collidepoint(pygame.mouse.get_pos())
+            else (60, 110, 150)
+        )
+        pygame.draw.rect(screen, color, button, border_radius=10)
+        text = font.render(label, True, white)
+        screen.blit(text, text.get_rect(center=button.center))
+
+
 GHOST_ALPHA = 90
 
 
