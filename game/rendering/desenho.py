@@ -98,6 +98,20 @@ def desenhar_interface(
     )
 
 
+def desenhar_contagem(
+    screen: pygame.Surface,
+    font: pygame.font.Font,
+    text: str,
+) -> None:
+    """3, 2, 1, GO! no centro do ecrã."""
+    color = (120, 240, 170) if text == "GO!" else (240, 243, 250)
+    label = font.render(text, True, color)
+    screen.blit(
+        label,
+        label.get_rect(center=(screen.get_width() / 2, screen.get_height() / 2)),
+    )
+
+
 def desenhar_pausa(
     screen: pygame.Surface,
     font: pygame.font.Font,

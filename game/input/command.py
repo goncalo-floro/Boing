@@ -55,7 +55,8 @@ class Restart(Command):
 
     def execute(self, dt):
         if self.receiver.jogo.ball.dead or self.receiver.jogo.won:
-            self.receiver.new_game()
+            
+            self.receiver.new_game(countdown=0)
 
 
 class PauseGame(Command):

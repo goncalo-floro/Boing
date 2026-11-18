@@ -1,5 +1,12 @@
 from pathlib import Path
 
+from game.core.estados_partida import (
+    COUNTDOWN_SECONDS,
+    Countdown,
+    EstadoPartida,
+    Ganhou,
+    Running,
+)
 from game.core.mapa import DEFAULT_MAP_PATH, carregar_dados_mapa, ler_mapa
 from game.entities.bola import BALL_RADIUS, Bola
 from game.entities.laser import Laser
@@ -25,7 +32,11 @@ CAMERA_RIGHT_THRESHOLD = WORLD_WIDTH * 0.7
 PLAYER_COUNT = 1
 
 class Jogo:
-    def __init__(self, map_path: str | Path = DEFAULT_MAP_PATH) -> None:
+    def __init__(
+        self,
+        map_path: str | Path = DEFAULT_MAP_PATH,
+        countdown: float = COUNTDOWN_SECONDS,
+    ) -> None:
         dados_mapa = carregar_dados_mapa(map_path)
         self.map_mode = dados_mapa.modo
         self.world_width = len(dados_mapa.celulas[0]) * MAP_CELL_WIDTH
@@ -67,13 +78,28 @@ class Jogo:
         self.balls = [self.ball]
         self.camera_x = 0.0
         self.camera_y = 0.0
-        self.won = False
-        self.ball.jump()
+        self.estado: EstadoPartida | None = None
+        self.change_state(Countdown(countdown) if countdown > 0 else Running())
+
+    def change_state(self, novo: EstadoPartida) -> None:
+        if self.estado is not None:
+            self.estado.exit(self)
+        self.estado = novo
+        novo.enter(self)
+
+    @property
+    def won(self) -> bool:
+        return isinstance(self.estado, Ganhou)
+
+    @property
+    def running(self) -> bool:
+        return isinstance(self.estado, Running)
 
     def update(self, dt: float) -> None:
-        if self.ball.dead or self.won:
-            return
+        self.estado.update(self, dt)
 
+    def simular(self, dt: float) -> None:
+        """Um passo de física e colisões (só corre no estado Running)."""
         for platform in self.platforms:
             if isinstance(platform, PlataformaMovivel):
                 platform.update(dt)
@@ -131,7 +157,7 @@ class Jogo:
                             continue
                     self.ball.y = platform.y - self.ball.radius
                     if isinstance(platform, PlataformaVitoria):
-                        self.won = True
+                        self.change_state(Ganhou())
                         return
                     jump_multiplier = (
                         1.5 if isinstance(platform, PlataformaSaltitante) else 1.0

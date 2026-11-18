@@ -3,6 +3,7 @@ from pathlib import Path
 import pygame
 from pygame._sdl2 import controller
 
+from game.core.estados_partida import COUNTDOWN_SECONDS
 from game.core.jogo import Jogo, WORLD_HEIGHT, WORLD_WIDTH
 from game.core.mapa import DEFAULT_MAP_PATH
 from game.entities.plataforma import PLAYER_COLORS
@@ -14,6 +15,7 @@ from game.menus.online_mode import OnlineModeState
 from game.rede import Rede
 from game.rendering.desenho import (
     desenhar_bola,
+    desenhar_contagem,
     desenhar_fantasma,
     desenhar_interface,
     desenhar_plataforma,
@@ -49,6 +51,7 @@ class EnginePygame:
         pygame.display.set_caption("Bola Saltitante")
         self.clock = pygame.time.Clock()
         self.font = pygame.font.Font(None, 32)
+        self.big_font = pygame.font.Font(None, 110)
         controller.init()
         self.controllers: list[controller.Controller] = []
         self._controller_dive_held: set[int] = set()
@@ -107,8 +110,8 @@ class EnginePygame:
         self.states.pop().exit()
         self.state.resume()
 
-    def new_game(self) -> None:
-        self.jogo = Jogo(self.map_path)
+    def new_game(self, countdown: float = COUNTDOWN_SECONDS) -> None:
+        self.jogo = Jogo(self.map_path, countdown=countdown)
         if self.rede is not None and self.rede.player_id is not None:
             self.jogo.ball.color = PLAYER_COLORS[self.rede.player_id - 1]
         self.input_handler = InputHandler([self.jogo.ball], self)
@@ -159,7 +162,7 @@ class EnginePygame:
                     self.input_handler.execute("pause", dt)
                 elif event.key == pygame.K_r:
                     self.input_handler.execute("restart", dt)
-                elif event.key in PLAYER_DIVE_KEYS:
+                elif event.key in PLAYER_DIVE_KEYS and self.jogo.running:
                     self.input_handler.execute(
                         "dive", dt, PLAYER_DIVE_KEYS[event.key]
                     )
@@ -245,3 +248,6 @@ class EnginePygame:
             self.font,
             waiting_for_players=self.online,
         )
+        match_text = self.jogo.estado.hud_text()
+        if match_text is not None:
+            desenhar_contagem(self.screen, self.big_font, match_text)
