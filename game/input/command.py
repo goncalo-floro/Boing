@@ -33,6 +33,14 @@ class Right(MoveCommand):
         super().__init__(receiver, PLAYER_SPEED)
 
 
+class Dive(Command):
+    def __init__(self, receiver):
+        self.receiver = receiver
+
+    def execute(self, dt):
+        self.receiver.dive()
+
+
 class Quit(Command):
     def __init__(self, receiver):
         self.receiver = receiver
@@ -47,7 +55,33 @@ class Restart(Command):
 
     def execute(self, dt):
         if self.receiver.jogo.ball.dead or self.receiver.jogo.won:
-            self.receiver.new_game()
+            
+            self.receiver.new_game(countdown=0)
+
+
+class PauseGame(Command):
+    def __init__(self, receiver):
+        self.receiver = receiver
+
+    def execute(self, dt):
+        from game.menus.jogo import PlayingState
+        from game.menus.pause import PauseState
+
+        engine = self.receiver
+        if not isinstance(engine.state, PlayingState):
+            return
+        # Em local, morrer/ganhar já leva ao ecrã de resultado.
+        if not engine.online and (engine.jogo.ball.dead or engine.jogo.won):
+            return
+        engine.push_state(PauseState(engine))
+
+
+class ResumeGame(Command):
+    def __init__(self, receiver):
+        self.receiver = receiver
+
+    def execute(self, dt):
+        self.receiver.pop_state()
 
 
 class SelectOnlineMode(Command):

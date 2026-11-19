@@ -18,7 +18,8 @@ class Rede:
         self.full = False
         self.started = False
         self.lobby_players: list[int] = []
-        self.others: dict[int, tuple[int, int, bool]] = {}
+        # id -> (x, y, dead, nome do estado da bola)
+        self.others: dict[int, tuple[int, int, bool, str]] = {}
         # Classificação final [(id, tempo), ...]; None enquanto o jogo decorre.
         self.results: list[tuple[int, float]] | None = None
         self._last_hello = 0.0
@@ -42,7 +43,9 @@ class Rede:
             self._send("start")
 
     def send_position(self, ball) -> None:
-        self._send(f"pos:{ball.x:.1f},{ball.y:.1f},{int(ball.dead)}")
+        self._send(
+            f"pos:{ball.x:.1f},{ball.y:.1f},{int(ball.dead)},{ball.state.name}"
+        )
 
     def send_finish(self, tempo: float) -> None:
         # Enviado em cada frame depois de chegar, caso algum pacote se perca.
@@ -84,9 +87,11 @@ class Rede:
                         for entry in content.split(";"):
                             if not entry:
                                 continue
-                            pid, x, y, dead = (int(v) for v in entry.split(","))
+                            fields = entry.split(",")
+                            pid, x, y, dead = (int(v) for v in fields[:4])
+                            ball_state = fields[4] if len(fields) > 4 else ""
                             if pid != self.player_id:
-                                others[pid] = (x, y, bool(dead))
+                                others[pid] = (x, y, bool(dead), ball_state)
                         self.others = others
                     elif kind == "end":
                         results = []

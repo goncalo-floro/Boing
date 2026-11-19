@@ -1,6 +1,7 @@
 import pygame
 
 from game.entities.bola import Bola
+from game.entities.estados_bola import Diving
 from game.entities.laser import Laser
 from game.entities.plataforma_movivel import PlataformaMovivel
 from game.entities.plataforma import PLAYER_COLORS, Plataforma
@@ -57,12 +58,18 @@ def desenhar_bola(
     camera_y: float,
     camera_x: float = 0.0,
 ) -> None:
-    pygame.draw.circle(
-        screen,
-        ball.color,
-        (round(ball.x - camera_x), round(ball.y - camera_y)),
-        ball.radius,
-    )
+    cx = round(ball.x - camera_x)
+    cy = round(ball.y - camera_y)
+    r = ball.radius
+
+    if isinstance(ball.state, Diving):
+        # Bola esticada na vertical durante o dive.
+        stretched = pygame.Rect(0, 0, round(r * 1.5), round(r * 2.5))
+        stretched.center = (cx, cy)
+        pygame.draw.ellipse(screen, ball.color, stretched)
+        return
+
+    pygame.draw.circle(screen, ball.color, (cx, cy), r)
 
 
 def desenhar_interface(
@@ -90,6 +97,61 @@ def desenhar_interface(
         message.get_rect(center=(screen.get_width() / 2, screen.get_height() / 2)),
     )
 
+
+def desenhar_contagem(
+    screen: pygame.Surface,
+    font: pygame.font.Font,
+    text: str,
+) -> None:
+    """3, 2, 1, GO! no centro do ecrã."""
+    color = (120, 240, 170) if text == "GO!" else (240, 243, 250)
+    label = font.render(text, True, color)
+    screen.blit(
+        label,
+        label.get_rect(center=(screen.get_width() / 2, screen.get_height() / 2)),
+    )
+
+
+def desenhar_pausa(
+    screen: pygame.Surface,
+    font: pygame.font.Font,
+    frozen: bool,
+    resume_button: pygame.Rect,
+    lobby_button: pygame.Rect,
+    quit_button: pygame.Rect,
+) -> None:
+    white = (240, 243, 250)
+    if frozen:
+        overlay = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
+        overlay.fill((0, 0, 0, 150))
+        screen.blit(overlay, (0, 0))
+        title = font.render("Paused", True, white)
+        screen.blit(
+            title,
+            title.get_rect(center=(resume_button.centerx, resume_button.top - 40)),
+        )
+    else:
+        # Online: só um painel atrás dos botões, o jogo continua visível.
+        box = resume_button.union(quit_button).inflate(40, 40)
+        panel = pygame.Surface(box.size, pygame.SRCALPHA)
+        panel.fill((0, 0, 0, 170))
+        screen.blit(panel, box)
+
+    for button, label in (
+        (resume_button, "Back to game"),
+        (lobby_button, "Back to lobby"),
+        (quit_button, "Quit game"),
+    ):
+        color = (
+            (83, 210, 153)
+            if button.collidepoint(pygame.mouse.get_pos())
+            else (60, 110, 150)
+        )
+        pygame.draw.rect(screen, color, button, border_radius=10)
+        text = font.render(label, True, white)
+        screen.blit(text, text.get_rect(center=button.center))
+
+
 GHOST_ALPHA = 90
 
 
@@ -101,6 +163,7 @@ def desenhar_fantasma(
     camera_y: float,
     radius: int = 18,
     camera_x: float = 0.0,
+    diving: bool = False,
 ) -> None:
     """Bola de um adversário: semi-transparente e sem o mapa dele."""
     screen_x = x - camera_x
@@ -137,9 +200,14 @@ def desenhar_fantasma(
             screen.blit(arrow, (arrow_x, arrow_y))
         return
 
-    ghost = pygame.Surface((radius * 2, radius * 2), pygame.SRCALPHA)
-    pygame.draw.circle(ghost, (*color, GHOST_ALPHA), (radius, radius), radius)
-    screen.blit(ghost, (round(screen_x) - radius, round(screen_y) - radius))
+    if diving:
+        # Igual à bola do jogador: esticada na vertical durante o dive.
+        size = (round(radius * 1.5), round(radius * 2.5))
+    else:
+        size = (radius * 2, radius * 2)
+    ghost = pygame.Surface(size, pygame.SRCALPHA)
+    pygame.draw.ellipse(ghost, (*color, GHOST_ALPHA), ghost.get_rect())
+    screen.blit(ghost, ghost.get_rect(center=(round(screen_x), round(screen_y))))
 
 
 def desenhar_lobby_online(
