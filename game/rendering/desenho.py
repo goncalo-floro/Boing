@@ -163,6 +163,7 @@ def desenhar_fantasma(
     camera_y: float,
     radius: int = 18,
     camera_x: float = 0.0,
+    diving: bool = False,
 ) -> None:
     """Bola de um adversário: semi-transparente e sem o mapa dele."""
     screen_x = x - camera_x
@@ -199,9 +200,14 @@ def desenhar_fantasma(
             screen.blit(arrow, (arrow_x, arrow_y))
         return
 
-    ghost = pygame.Surface((radius * 2, radius * 2), pygame.SRCALPHA)
-    pygame.draw.circle(ghost, (*color, GHOST_ALPHA), (radius, radius), radius)
-    screen.blit(ghost, (round(screen_x) - radius, round(screen_y) - radius))
+    if diving:
+        # Igual à bola do jogador: esticada na vertical durante o dive.
+        size = (round(radius * 1.5), round(radius * 2.5))
+    else:
+        size = (radius * 2, radius * 2)
+    ghost = pygame.Surface(size, pygame.SRCALPHA)
+    pygame.draw.ellipse(ghost, (*color, GHOST_ALPHA), ghost.get_rect())
+    screen.blit(ghost, ghost.get_rect(center=(round(screen_x), round(screen_y))))
 
 
 def desenhar_lobby_online(

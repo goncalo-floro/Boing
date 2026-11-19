@@ -14,7 +14,7 @@ print(f"[SERVER] Listening for UDP packets on port {PORT}...")
 lock = threading.Lock()
 client_ids = {}  # addr -> id do jogador (1-4)
 last_seen = {}  # addr -> instante da última mensagem
-positions = {}  # id -> (x, y, dead)
+positions = {}  # id -> (x, y, dead, estado da bola)
 finish_times = {}  # id -> segundos que demorou a chegar ao fim
 started = False
 ended = False
@@ -68,8 +68,12 @@ def handle_message(msg, addr):
       pass
   elif msg.startswith("pos:"):
     try:
-      x, y, dead = msg[4:].split(",")
-      positions[client_ids[addr]] = (round(float(x)), round(float(y)), int(dead))
+      # O 4º campo (estado da bola) é opcional para aceitar clientes antigos.
+      x, y, dead, *rest = msg[4:].split(",")
+      ball_state = rest[0] if rest else ""
+      positions[client_ids[addr]] = (
+        round(float(x)), round(float(y)), int(dead), ball_state
+      )
     except ValueError:
       pass
 
@@ -111,7 +115,8 @@ while True:
       )
     elif started:
       state = "state:" + ";".join(
-        f"{pid},{x},{y},{dead}" for pid, (x, y, dead) in positions.items()
+        f"{pid},{x},{y},{dead},{ball_state}"
+        for pid, (x, y, dead, ball_state) in positions.items()
       )
     else:
       state = "lobby:" + ",".join(str(pid) for pid in sorted(client_ids.values()))
