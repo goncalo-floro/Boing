@@ -18,6 +18,7 @@ BUSY_TIME = 1.5
 class Fase(Enum):
     LOBBY = auto()
     JOGO = auto()
+    FIM = auto()
 
 
 class Rede:
@@ -57,6 +58,7 @@ class Rede:
         self.peers: dict[str, tuple[float, str]] = {}
         # Tokens da partida, pela ordem que dá o id (índice + 1).
         self.players: list[str] = []
+        self.finish_times: dict[str, float] = {}
         self._busy_until = 0.0
         self._last_keepalive = 0.0
         self._inbox: queue.Queue[tuple[str, str, list[str]]] = queue.Queue()
@@ -65,6 +67,7 @@ class Rede:
             "bye": self._on_bye,
             "start": self._on_start,
             "pos": self._on_pos,
+            "fin": self._on_fin,
         }
         threading.Thread(target=self._receive, daemon=True).start()
 
@@ -78,6 +81,8 @@ class Rede:
         self._forget_silent_peers(now)
         if self.fase is Fase.LOBBY:
             self._refresh_lobby(now)
+        elif self.fase is Fase.JOGO:
+            self._check_end()
         self._send_keepalive(now)
 
     def _send(self, kind: str, *fields: object) -> None:
@@ -93,6 +98,9 @@ class Rede:
         self._last_keepalive = now
         if self.fase is Fase.LOBBY:
             self._send("hello")
+        elif self.fase is Fase.FIM:
+            # Continuar a mandar o tempo garante que quem ainda joga o recebe.
+            self._send("fin", f"{self.finish_times[self.token]:.2f}")
         else:
             # Repetir o "start" cobre quem o perdeu e avisa quem chega que o jogo já começou.
             self._send("start", *self.players)
@@ -111,9 +119,11 @@ class Rede:
 
     def send_finish(self, tempo: float) -> None:
         # Enviado em cada frame depois de chegar, caso algum pacote se perca.
-        self._send("fin", f"{tempo:.2f}")
+        self.finish_times.setdefault(self.token, tempo)
+        self._send("fin", f"{self.finish_times[self.token]:.2f}")
 
     def restart(self) -> None:
+        # Basta voltar ao lobby: o nosso "hello" faz os outros voltarem também.
         self._back_to_lobby()
 
     def close(self) -> None:
@@ -122,6 +132,7 @@ class Rede:
 
     def _begin(self, players: list[str]) -> None:
         self.players = players
+        self.finish_times = {}
         self.player_id = players.index(self.token) + 1
         self.full = False
         self.fase = Fase.JOGO
@@ -129,8 +140,19 @@ class Rede:
     def _back_to_lobby(self) -> None:
         self.fase = Fase.LOBBY
         self.players = []
+        self.finish_times = {}
         self.others = {}
         self.results = None
+
+    def _check_end(self) -> None:
+        present = [t for t in self.players if t == self.token or t in self.peers]
+        if not all(t in self.finish_times for t in present):
+            return
+        self.results = sorted(
+            ((self._pid(t), tempo) for t, tempo in self.finish_times.items()),
+            key=lambda result: result[1],
+        )
+        self.fase = Fase.FIM
 
     def _lobby_tokens(self) -> list[str]:
         """Tokens de quem está no lobby (eu incluído), por ordem de id."""
@@ -193,7 +215,8 @@ class Rede:
                 pass  # mensagem mal formada: ignora-se
 
     def _on_hello(self, token: str, fields: list[str]) -> None:
-        pass  # basta ter atualizado self.peers
+        if self.fase is Fase.FIM and token in self.players:
+            self._back_to_lobby()
 
     def _on_bye(self, token: str, fields: list[str]) -> None:
         self._forget(token)
@@ -213,3 +236,9 @@ class Rede:
             return  # posição de outra partida
         x, y, dead, ball_state = fields
         self.others[pid] = (round(float(x)), round(float(y)), dead == "1", ball_state)
+
+    def _on_fin(self, token: str, fields: list[str]) -> None:
+        if self.fase is Fase.LOBBY or token not in self.players:
+            return
+        (tempo,) = fields
+        self.finish_times.setdefault(token, float(tempo))
