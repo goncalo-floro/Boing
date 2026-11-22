@@ -12,7 +12,7 @@ from game.input.input_handler import InputHandler
 from game.menus.estado import Estado
 from game.menus.jogo import PlayingState
 from game.menus.lobby import LobbyState
-from game.menus.online_mode import OnlineModeState
+from game.menus.room_list import RoomListState
 from game.rede import Rede
 from game.rendering.desenho import (
     desenhar_bola,
@@ -68,6 +68,10 @@ class EnginePygame:
         self.start_button.center = (WORLD_WIDTH // 2, 380)
         self.online_back_button = pygame.Rect(0, 0, 200, 56)
         self.online_back_button.center = (WORLD_WIDTH // 2, 465)
+        self.create_room_button = pygame.Rect(0, 0, 220, 56)
+        self.create_room_button.center = (WORLD_WIDTH // 2 - 120, 490)
+        self.room_list_back_button = pygame.Rect(0, 0, 220, 56)
+        self.room_list_back_button.center = (WORLD_WIDTH // 2 + 120, 490)
         self.retry_button = pygame.Rect(0, 0, 220, 56)
         self.retry_button.center = (WORLD_WIDTH // 2 - 120, 400)
         self.back_button = pygame.Rect(0, 0, 220, 56)
@@ -120,12 +124,10 @@ class EnginePygame:
         if self.rede is not None:
             self.rede.close()
             self.rede = None
-        rede = Rede()
-        rede.join_room("TEST")
-        self.rede = rede
+        self.rede = Rede()
         self.online = True
         self.map_path = DEFAULT_MAP_PATH
-        self.change_state(OnlineModeState(self))
+        self.change_state(RoomListState(self))
 
     def start_local_game(self, map_path: str | Path) -> None:
         jogo = Jogo(map_path)

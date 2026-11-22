@@ -1,3 +1,5 @@
+from typing import TYPE_CHECKING
+
 import pygame
 
 from game.entities.bola import Bola
@@ -8,6 +10,9 @@ from game.entities.plataforma import PLAYER_COLORS, Plataforma
 from game.entities.plataforma_inversa import PlataformaInversa
 from game.entities.plataforma_saltitante import PlataformaSaltitante
 from game.entities.plataforma_vitoria import PlataformaVitoria
+
+if TYPE_CHECKING:
+    from game.rede import Sala
 
 
 BACKGROUND = (22, 27, 43)
@@ -269,6 +274,54 @@ def desenhar_lobby_online(
         back_hint,
         back_hint.get_rect(center=(center_x, back_button.bottom + 25)),
     )
+
+
+def desenhar_lista_salas(
+    screen: pygame.Surface,
+    font: pygame.font.Font,
+    rooms: list[tuple["Sala", pygame.Rect, bool]],
+    create_button: pygame.Rect,
+    back_button: pygame.Rect,
+) -> None:
+    limpar_ecra(screen)
+    center_x = screen.get_width() // 2
+    white = (240, 243, 250)
+    grey = (150, 155, 175)
+    mouse = pygame.mouse.get_pos()
+
+    title = font.render("Online Mode - Rooms", True, white)
+    screen.blit(title, title.get_rect(center=(center_x, 80)))
+
+    if not rooms:
+        empty = font.render("No rooms yet. Create one!", True, grey)
+        screen.blit(empty, empty.get_rect(center=(center_x, 200)))
+
+    for number, (sala, rect, joinable) in enumerate(rooms, start=1):
+        if not joinable:
+            color = (50, 55, 70)
+        elif rect.collidepoint(mouse):
+            color = (83, 210, 153)
+        else:
+            color = (60, 110, 150)
+        pygame.draw.rect(screen, color, rect, border_radius=10)
+        text_color = white if joinable else grey
+        name = font.render(f"{number}. Room {sala.code}", True, text_color)
+        screen.blit(name, name.get_rect(midleft=(rect.left + 18, rect.centery)))
+        status = "playing" if sala.playing else f"{sala.players}/{len(PLAYER_COLORS)}"
+        info = font.render(status, True, text_color)
+        screen.blit(info, info.get_rect(midright=(rect.right - 18, rect.centery)))
+
+    for button, label in (
+        (create_button, "Create room"),
+        (back_button, "Back to lobby"),
+    ):
+        color = (83, 210, 153) if button.collidepoint(mouse) else (60, 75, 100)
+        pygame.draw.rect(screen, color, button, border_radius=10)
+        text = font.render(label, True, white)
+        screen.blit(text, text.get_rect(center=button.center))
+
+    hint = font.render("Click or 1-5: join  |  C: create  |  Esc: back", True, grey)
+    screen.blit(hint, hint.get_rect(center=(center_x, screen.get_height() - 30)))
 
 
 def desenhar_lobby_principal(

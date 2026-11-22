@@ -152,6 +152,32 @@ class StartOnlineGame(Command):
         self.receiver.rede.start()
 
 
+class CreateRoom(Command):
+    def __init__(self, receiver):
+        self.receiver = receiver
+
+    def execute(self, dt):
+        from game.rede import new_room_code
+
+        JoinRoom(self.receiver, new_room_code()).execute(dt)
+
+
+class JoinRoom(Command):
+    # Ao contrário dos outros, este comando leva um parâmetro (a sala), por
+    # isso é criado no momento do clique em vez de ficar no InputHandler.
+    def __init__(self, receiver, code):
+        self.receiver = receiver
+        self.code = code
+
+    def execute(self, dt):
+        from game.menus.online_mode import OnlineModeState
+
+        if self.receiver.rede is None:
+            raise RuntimeError("No network connection is available.")
+        self.receiver.rede.join_room(self.code)
+        self.receiver.change_state(OnlineModeState(self.receiver))
+
+
 class EnterOnlineGame(Command):
     def __init__(self, receiver):
         self.receiver = receiver
