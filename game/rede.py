@@ -1,139 +1,195 @@
 import queue
+import random
 import socket
+import struct
 import threading
 import time
+from enum import Enum, auto
 
 
-PORT = 8080
-HELLO_INTERVAL = 0.5
+GROUP = "239.255.0.1"
+PORT = 8081
+MAX_PLAYERS = 4
+KEEPALIVE_INTERVAL = 0.5
+TIMEOUT = 5.0 
+BUSY_TIME = 1.5
+
+
+class Fase(Enum):
+    LOBBY = auto()
+    JOGO = auto()
 
 
 class Rede:
-    """Cliente UDP: só envia a posição da própria bola e recebe a dos outros.
+    """Ligação multicast sem servidor: cada jogo fala diretamente com os outros.
+
+    Todas as mensagens vão para o mesmo grupo e levam o token de quem as
+    enviou ("tipo:token,dados"). O que o servidor decidia (ids, lobby,
+    início) é calculado localmente da mesma forma em todos os jogos.
 
     A thread de receção não mexe no estado do jogo: só põe as mensagens numa
     fila (Event Queue). O update() é chamado uma vez por frame pelo engine
     (Update Method) e é aí que as mensagens são aplicadas, na thread do jogo.
     """
 
-    def __init__(self, host: str) -> None:
-        self.server = (host, PORT)
-        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        self.sock.bind(("", 0))
+    def __init__(self) -> None:
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
+        # Permite vários jogos no mesmo PC, todos à escuta na mesma porta.
+        self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self.sock.bind(("", PORT))
+        # TTL 1: os pacotes não passam do primeiro router (fica na rede local).
+        self.sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 1)
+        membership = struct.pack(
+            "4s4s", socket.inet_aton(GROUP), socket.inet_aton("0.0.0.0")
+        )
+        self.sock.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, membership)
+
+        self.token = f"{random.getrandbits(32):08x}"
+        self.fase = Fase.LOBBY
         self.player_id: int | None = None
         self.full = False
-        self.started = False
         self.lobby_players: list[int] = []
         # id -> (x, y, dead, nome do estado da bola)
         self.others: dict[int, tuple[int, int, bool, str]] = {}
         # Classificação final [(id, tempo), ...]; None enquanto o jogo decorre.
         self.results: list[tuple[int, float]] | None = None
-        self._last_hello = 0.0
-        self._inbox: queue.Queue[tuple[str, str]] = queue.Queue()
+        # token -> (instante da última mensagem, tipo dessa mensagem)
+        self.peers: dict[str, tuple[float, str]] = {}
+        # Tokens da partida, pela ordem que dá o id (índice + 1).
+        self.players: list[str] = []
+        self._busy_until = 0.0
+        self._last_keepalive = 0.0
+        self._inbox: queue.Queue[tuple[str, str, list[str]]] = queue.Queue()
         self._handlers = {
-            "id": self._on_id,
-            "full": self._on_full,
-            "lobby": self._on_lobby,
-            "state": self._on_state,
-            "end": self._on_end,
+            "hello": self._on_hello,
+            "bye": self._on_bye,
+            "start": self._on_start,
         }
         threading.Thread(target=self._receive, daemon=True).start()
 
-    def update(self) -> None:
-        self._process_messages()
-        if not self.started or self.results is not None:
-            self._send_hello()
+    @property
+    def started(self) -> bool:
+        return self.fase is not Fase.LOBBY
 
-    def _send(self, msg: str) -> None:
+    def update(self) -> None:
+        now = time.perf_counter()
+        self._process_messages(now)
+        self._forget_silent_peers(now)
+        if self.fase is Fase.LOBBY:
+            self._refresh_lobby(now)
+        self._send_keepalive(now)
+
+    def _send(self, kind: str, *fields: object) -> None:
+        msg = ",".join([self.token, *(str(f) for f in fields)])
         try:
-            self.sock.sendto(f"{msg}\n".encode(), self.server)
+            self.sock.sendto(f"{kind}:{msg}\n".encode(), (GROUP, PORT))
         except OSError:
             pass
 
-    def _send_hello(self) -> None:
-        now = time.perf_counter()
-        if now - self._last_hello >= HELLO_INTERVAL:
-            self._last_hello = now
+    def _send_keepalive(self, now: float) -> None:
+        if now - self._last_keepalive < KEEPALIVE_INTERVAL:
+            return
+        self._last_keepalive = now
+        if self.fase is Fase.LOBBY:
             self._send("hello")
+        else:
+            # Repetir o "start" cobre quem o perdeu e avisa quem chega que o jogo já começou.
+            self._send("start", *self.players)
 
     def start(self) -> None:
-        if self.player_id is not None:
-            self._send("start")
+        if self.fase is not Fase.LOBBY or self.player_id is None:
+            return
+        players = self._lobby_tokens()[:MAX_PLAYERS]
+        self._send("start", *players)
+        self._begin(players)
 
     def send_position(self, ball) -> None:
         self._send(
-            f"pos:{ball.x:.1f},{ball.y:.1f},{int(ball.dead)},{ball.state.name}"
+            "pos", f"{ball.x:.1f}", f"{ball.y:.1f}", int(ball.dead), ball.state.name
         )
 
     def send_finish(self, tempo: float) -> None:
         # Enviado em cada frame depois de chegar, caso algum pacote se perca.
-        self._send(f"fin:{tempo:.2f}")
+        self._send("fin", f"{tempo:.2f}")
 
     def restart(self) -> None:
-        self._send("restart")
+        self._back_to_lobby()
 
     def close(self) -> None:
-        if self.player_id is not None:
-            self._send("bye")
+        self._send("bye")
         self.sock.close()
+
+    def _begin(self, players: list[str]) -> None:
+        self.players = players
+        self.player_id = players.index(self.token) + 1
+        self.full = False
+        self.fase = Fase.JOGO
+
+    def _back_to_lobby(self) -> None:
+        self.fase = Fase.LOBBY
+        self.players = []
+        self.others = {}
+        self.results = None
+
+    def _lobby_tokens(self) -> list[str]:
+        """Tokens de quem está no lobby (eu incluído), por ordem de id."""
+        waiting = [t for t, (_, kind) in self.peers.items() if kind == "hello"]
+        return sorted([*waiting, self.token])
+
+    def _refresh_lobby(self, now: float) -> None:
+        # Todos ordenam os mesmos tokens, por isso todos chegam aos mesmos ids.
+        tokens = self._lobby_tokens()
+        index = tokens.index(self.token)
+        self.full = index >= MAX_PLAYERS or now < self._busy_until
+        self.player_id = None if self.full else index + 1
+        self.lobby_players = list(range(1, min(len(tokens), MAX_PLAYERS) + 1))
+
+    def _forget_silent_peers(self, now: float) -> None:
+        for token in [t for t, (seen, _) in self.peers.items() if now - seen > TIMEOUT]:
+            del self.peers[token]
 
     def _receive(self) -> None:
         while True:
             try:
                 data, _ = self.sock.recvfrom(4096)
             except ConnectionResetError:
-                continue  # Windows: servidor ainda não está a correr
+                continue  # Windows: erro ICMP de um envio anterior
             except OSError:
                 break  # socket fechado
 
             for msg in data.decode(errors="ignore").splitlines():
                 kind, _, content = msg.partition(":")
-                self._inbox.put((kind, content))
+                token, *fields = content.split(",")
+                self._inbox.put((kind, token, fields))
 
-    def _process_messages(self) -> None:
+    def _process_messages(self, now: float) -> None:
         while True:
             try:
-                kind, content = self._inbox.get_nowait()
+                kind, token, fields = self._inbox.get_nowait()
             except queue.Empty:
                 return
+            if token == self.token:
+                continue  # o loopback devolve as nossas próprias mensagens
+            self.peers[token] = (now, kind)
             handler = self._handlers.get(kind)
             if handler is None:
                 continue
             try:
-                handler(content)
+                handler(token, fields)
             except ValueError:
                 pass  # mensagem mal formada: ignora-se
 
-    def _on_id(self, content: str) -> None:
-        self.player_id = int(content)
-        self.full = False
+    def _on_hello(self, token: str, fields: list[str]) -> None:
+        pass  # basta ter atualizado self.peers
 
-    def _on_full(self, content: str) -> None:
-        self.full = True
+    def _on_bye(self, token: str, fields: list[str]) -> None:
+        self.peers.pop(token, None)
 
-    def _on_lobby(self, content: str) -> None:
-        self.lobby_players = [int(i) for i in content.split(",") if i]
-        self.started = False
-        self.results = None
-        self.others = {}
-
-    def _on_state(self, content: str) -> None:
-        self.started = True
-        others = {}
-        for entry in content.split(";"):
-            if not entry:
-                continue
-            fields = entry.split(",")
-            pid, x, y, dead = (int(v) for v in fields[:4])
-            ball_state = fields[4] if len(fields) > 4 else ""
-            if pid != self.player_id:
-                others[pid] = (x, y, bool(dead), ball_state)
-        self.others = others
-
-    def _on_end(self, content: str) -> None:
-        results = []
-        for entry in content.split(";"):
-            if entry:
-                pid, tempo = entry.split(",")
-                results.append((int(pid), float(tempo)))
-        self.results = results
+    def _on_start(self, token: str, fields: list[str]) -> None:
+        if self.fase is not Fase.LOBBY:
+            return  # repetição de um start que já tratámos
+        if self.token in fields:
+            self._begin(fields)
+        else:
+            # Começou um jogo sem nós: ficamos de fora enquanto ele durar.
+            self._busy_until = time.perf_counter() + BUSY_TIME

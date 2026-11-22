@@ -46,7 +46,7 @@ CONTROLLER_DEADZONE = 16000
 
 
 class EnginePygame:
-    def __init__(self, host: str = "127.0.0.1") -> None:
+    def __init__(self) -> None:
         pygame.init()
         self.screen = pygame.display.set_mode((WORLD_WIDTH, WORLD_HEIGHT))
         pygame.display.set_caption("Bola Saltitante")
@@ -57,7 +57,6 @@ class EnginePygame:
         self.controllers: list[controller.Controller] = []
         self._controller_dive_held: set[int] = set()
         self.running = True
-        self.host = host
         self.online = False
         self.rede: Rede | None = None
         self.map_path: str | Path = DEFAULT_MAP_PATH
@@ -121,7 +120,7 @@ class EnginePygame:
         if self.rede is not None:
             self.rede.close()
             self.rede = None
-        rede = Rede(self.host)
+        rede = Rede()
         self.rede = rede
         self.online = True
         self.map_path = DEFAULT_MAP_PATH
