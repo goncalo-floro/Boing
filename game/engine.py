@@ -121,6 +121,7 @@ class EnginePygame:
             self.rede.close()
             self.rede = None
         rede = Rede()
+        rede.join_room("TEST")
         self.rede = rede
         self.online = True
         self.map_path = DEFAULT_MAP_PATH

@@ -1,0 +1,195 @@
+import time
+from collections.abc import Callable
+from enum import Enum, auto
+
+from game.rede.mensagem import Mensagem
+
+
+MAX_PLAYERS = 4
+KEEPALIVE_INTERVAL = 0.5
+TIMEOUT = 5.0  # segundos sem mensagens até um jogador ser esquecido
+# Quanto tempo depois do último "start" alheio continuamos a ver o jogo como ocupado.
+BUSY_TIME = 1.5
+
+
+class Fase(Enum):
+    LOBBY = auto()
+    JOGO = auto()
+    FIM = auto()  # toda a gente chegou: estamos no scoreboard
+
+
+class Partida:
+    """Estado de uma sala: lobby, ids, início, posições e resultados.
+
+    O que o servidor decidia é calculado localmente da mesma forma em todos
+    os jogos. Não conhece o socket: recebe as mensagens da sua sala em
+    handle() e envia através da função send que lhe é dada.
+    """
+
+    def __init__(self, token: str, send: Callable[..., None]) -> None:
+        self.token = token
+        self._send = send
+        self._handlers = {
+            "hello": self._on_hello,
+            "bye": self._on_bye,
+            "start": self._on_start,
+            "pos": self._on_pos,
+            "fin": self._on_fin,
+        }
+        self._last_keepalive = 0.0
+        self.reset()
+
+    def reset(self) -> None:
+        """Volta ao estado de quem acabou de entrar numa sala."""
+        self.player_id: int | None = None
+        self.full = False
+        self.lobby_players: list[int] = []
+        # token -> (instante da última mensagem, tipo dessa mensagem)
+        self.peers: dict[str, tuple[float, str]] = {}
+        self._busy_until = 0.0
+        self._back_to_lobby()
+
+    @property
+    def started(self) -> bool:
+        return self.fase is not Fase.LOBBY
+
+    def update(self, now: float) -> None:
+        self._forget_silent_peers(now)
+        if self.fase is Fase.LOBBY:
+            self._refresh_lobby(now)
+        elif self.fase is Fase.JOGO:
+            self._check_end()
+        self._send_keepalive(now)
+
+    def handle(self, msg: Mensagem, now: float) -> None:
+        self.peers[msg.token] = (now, msg.kind)
+        handler = self._handlers.get(msg.kind)
+        if handler is None:
+            return
+        try:
+            handler(msg.token, list(msg.fields))
+        except ValueError:
+            pass  # mensagem mal formada: ignora-se
+
+    def start(self) -> None:
+        if self.fase is not Fase.LOBBY or self.player_id is None:
+            return
+        players = self._lobby_tokens()[:MAX_PLAYERS]
+        self._send("start", *players)
+        self._begin(players)
+
+    def send_position(self, ball) -> None:
+        self._send(
+            "pos", f"{ball.x:.1f}", f"{ball.y:.1f}", int(ball.dead), ball.state.name
+        )
+
+    def send_finish(self, tempo: float) -> None:
+        # Enviado em cada frame depois de chegar, caso algum pacote se perca.
+        self.finish_times.setdefault(self.token, tempo)
+        self._send("fin", f"{self.finish_times[self.token]:.2f}")
+
+    def restart(self) -> None:
+        # Basta voltar ao lobby: o nosso "hello" faz os outros voltarem também.
+        self._back_to_lobby()
+
+    def _send_keepalive(self, now: float) -> None:
+        if now - self._last_keepalive < KEEPALIVE_INTERVAL:
+            return
+        self._last_keepalive = now
+        if self.fase is Fase.LOBBY:
+            self._send("hello")
+        elif self.fase is Fase.FIM:
+            # Continuar a mandar o tempo garante que quem ainda joga o recebe.
+            self._send("fin", f"{self.finish_times[self.token]:.2f}")
+        else:
+            # Repetir o "start" cobre quem o perdeu e avisa quem chega que o jogo já começou.
+            self._send("start", *self.players)
+
+    def _begin(self, players: list[str]) -> None:
+        self.players = players
+        self.finish_times = {}
+        self.player_id = players.index(self.token) + 1
+        self.full = False
+        self.fase = Fase.JOGO
+
+    def _back_to_lobby(self) -> None:
+        self.fase = Fase.LOBBY
+        # Tokens da partida, pela ordem que dá o id (índice + 1).
+        self.players: list[str] = []
+        # token -> tempo de quem já chegou ao fim (eu incluído)
+        self.finish_times: dict[str, float] = {}
+        # id -> (x, y, dead, nome do estado da bola)
+        self.others: dict[int, tuple[int, int, bool, str]] = {}
+        # Classificação final [(id, tempo), ...]; None enquanto o jogo decorre.
+        self.results: list[tuple[int, float]] | None = None
+
+    def _check_end(self) -> None:
+        # Só contam os jogadores que ainda estão ligados; quem saiu não trava o fim.
+        present = [t for t in self.players if t == self.token or t in self.peers]
+        if not all(t in self.finish_times for t in present):
+            return
+        self.results = sorted(
+            ((self._pid(t), tempo) for t, tempo in self.finish_times.items()),
+            key=lambda result: result[1],
+        )
+        self.fase = Fase.FIM
+
+    def _lobby_tokens(self) -> list[str]:
+        """Tokens de quem está no lobby (eu incluído), por ordem de id."""
+        waiting = [t for t, (_, kind) in self.peers.items() if kind == "hello"]
+        return sorted([*waiting, self.token])
+
+    def _refresh_lobby(self, now: float) -> None:
+        # Todos ordenam os mesmos tokens, por isso todos chegam aos mesmos ids.
+        tokens = self._lobby_tokens()
+        index = tokens.index(self.token)
+        self.full = index >= MAX_PLAYERS or now < self._busy_until
+        self.player_id = None if self.full else index + 1
+        self.lobby_players = list(range(1, min(len(tokens), MAX_PLAYERS) + 1))
+
+    def _pid(self, token: str) -> int | None:
+        """Id de um jogador da partida atual (None se não estiver nela)."""
+        if token not in self.players:
+            return None
+        return self.players.index(token) + 1
+
+    def _forget(self, token: str) -> None:
+        self.peers.pop(token, None)
+        pid = self._pid(token)
+        if pid is not None:
+            self.others.pop(pid, None)  # o fantasma desaparece com o jogador
+
+    def _forget_silent_peers(self, now: float) -> None:
+        for token in [t for t, (seen, _) in self.peers.items() if now - seen > TIMEOUT]:
+            self._forget(token)
+
+    def _on_hello(self, token: str, fields: list[str]) -> None:
+        # Um jogador da partida voltou ao lobby (carregou "Play again"):
+        # quem está no scoreboard volta com ele, como fazia o servidor.
+        if self.fase is Fase.FIM and token in self.players:
+            self._back_to_lobby()
+
+    def _on_bye(self, token: str, fields: list[str]) -> None:
+        self._forget(token)
+
+    def _on_start(self, token: str, fields: list[str]) -> None:
+        if self.fase is not Fase.LOBBY:
+            return  # repetição de um start que já tratámos
+        if self.token in fields:
+            self._begin(fields)
+        else:
+            # Começou um jogo sem nós: ficamos de fora enquanto ele durar.
+            self._busy_until = time.perf_counter() + BUSY_TIME
+
+    def _on_pos(self, token: str, fields: list[str]) -> None:
+        pid = self._pid(token)
+        if self.fase is not Fase.JOGO or pid is None:
+            return  # posição de outra partida
+        x, y, dead, ball_state = fields
+        self.others[pid] = (round(float(x)), round(float(y)), dead == "1", ball_state)
+
+    def _on_fin(self, token: str, fields: list[str]) -> None:
+        if self.fase is Fase.LOBBY or token not in self.players:
+            return
+        (tempo,) = fields
+        self.finish_times.setdefault(token, float(tempo))
