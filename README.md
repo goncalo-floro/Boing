@@ -13,20 +13,29 @@ python -m pip install -r requirements.txt
 python main.py
 ```
 
-Ao arrancar, escolhe **Modo online** para ligar ao servidor e jogar no mapa
-predefinido, ou **Modo local** para selecionar um ficheiro CSV do computador e
-abrir esse nível sem ligação ao servidor. Depois do nível local, o ecrã de
+Ao arrancar, escolhe **Modo online** para jogar no mapa predefinido com outros
+jogadores da mesma rede, ou **Modo local** para selecionar um ficheiro CSV do
+computador e abrir esse nível sozinho. Depois do nível local, o ecrã de
 resultado permite tentar novamente ou voltar ao lobby. No scoreboard online,
-podes escolher jogar novamente ou voltar ao lobby principal. Durante a ligação
-ao servidor, **Back to lobby** ou `Esc` regressa ao lobby principal; ao escolher
-Online novamente, é criada uma nova ligação.
+podes escolher jogar novamente ou voltar ao lobby principal. No lobby online,
+**Back to lobby** ou `Esc` regressa ao lobby principal; ao escolher Online
+novamente, é criada uma nova ligação.
 
-Para iniciar o servidor multijogador, abre outro terminal na pasta do projeto
-e executa:
+## Multijogador
 
-```bash
-python server.py
-```
+Não há servidor: os jogos falam diretamente uns com os outros por UDP
+multicast (grupo `239.255.0.1`, porta `8081`). Basta que todos os jogadores
+estejam na **mesma rede local** e corram `python main.py`. Também dá para abrir
+vários jogos no mesmo computador para testar.
+
+- Cada jogo gera um identificador aleatório; os ids/cores (1-4) saem da
+  ordenação desses identificadores, por isso todos os jogos chegam aos mesmos.
+- Qualquer jogador no lobby pode carregar **START**; quem chegar depois fica a
+  ver "Lobby is full" até essa partida acabar.
+- Se os outros jogadores não aparecerem, confirma que a firewall deixa passar
+  UDP na porta `8081` (o Windows costuma perguntar na primeira vez) e que a
+  rede não bloqueia multicast (algumas redes de universidade/hotspots
+  bloqueiam).
 
 ## Criar ou editar mapas
 

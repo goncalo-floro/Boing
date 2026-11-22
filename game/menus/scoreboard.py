@@ -43,14 +43,14 @@ class ScoreboardState(Estado):
             if engine.state is not self:
                 return
 
-        # Quando alguém volta ao lobby, o servidor passa a mandar "lobby".
+        # Quando alguém carrega "Play again", a Rede volta ao lobby.
         if engine.rede is not None and not engine.rede.started:
             engine.input_handler.execute("return_online", dt)
 
     def draw(self) -> None:
         engine = self.engine
         if engine.rede is None:
-            raise RuntimeError("Online scoreboard has no server connection.")
+            raise RuntimeError("Online scoreboard has no network connection.")
         desenhar_scoreboard(
             engine.screen,
             engine.font,

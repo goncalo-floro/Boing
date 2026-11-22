@@ -148,7 +148,7 @@ class StartOnlineGame(Command):
 
     def execute(self, dt):
         if self.receiver.rede is None:
-            raise RuntimeError("No server connection is available.")
+            raise RuntimeError("No network connection is available.")
         self.receiver.rede.start()
 
 
@@ -192,7 +192,7 @@ class RestartOnlineGame(Command):
 
     def execute(self, dt):
         if self.receiver.rede is None:
-            raise RuntimeError("No server connection is available.")
+            raise RuntimeError("No network connection is available.")
         self.receiver.rede.restart()
 
 

@@ -227,9 +227,9 @@ def desenhar_lobby_online(
     screen.blit(title, title.get_rect(center=(center_x, 120)))
 
     if full:
-        status = "Server is full or the game has already started"
+        status = "Lobby is full or a game is already running"
     elif player_id is None:
-        status = "Connecting to server..."
+        status = "Looking for players..."
     else:
         status = f"Players connected: {len(players)}/{len(PLAYER_COLORS)}"
     status_text = font.render(status, True, white)

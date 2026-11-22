@@ -68,7 +68,7 @@ class OnlineModeState(Estado):
     def draw(self) -> None:
         engine = self.engine
         if engine.rede is None:
-            raise RuntimeError("Online mode has no server connection.")
+            raise RuntimeError("Online mode has no network connection.")
         desenhar_lobby_online(
             engine.screen,
             engine.font,
