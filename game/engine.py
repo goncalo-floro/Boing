@@ -138,6 +138,8 @@ class EnginePygame:
     def run(self) -> None:
         while self.running:
             dt = min(self.clock.tick(FPS) / 1000, 0.033)
+            if self.rede is not None:
+                self.rede.update()
             self.state.update(dt)
             self.state.draw()
             pygame.display.flip()

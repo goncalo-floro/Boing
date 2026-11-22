@@ -21,9 +21,6 @@ class ScoreboardState(Estado):
 
     def update(self, dt: float) -> None:
         engine = self.engine
-        if engine.rede is None:
-            raise RuntimeError("Online scoreboard has no server connection.")
-        engine.rede.update_lobby()  # mantém a ligação viva
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 engine.input_handler.execute("quit", dt)
