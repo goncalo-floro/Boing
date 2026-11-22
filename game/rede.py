@@ -64,6 +64,7 @@ class Rede:
             "hello": self._on_hello,
             "bye": self._on_bye,
             "start": self._on_start,
+            "pos": self._on_pos,
         }
         threading.Thread(target=self._receive, daemon=True).start()
 
@@ -144,9 +145,21 @@ class Rede:
         self.player_id = None if self.full else index + 1
         self.lobby_players = list(range(1, min(len(tokens), MAX_PLAYERS) + 1))
 
+    def _pid(self, token: str) -> int | None:
+        """Id de um jogador da partida atual (None se não estiver nela)."""
+        if token not in self.players:
+            return None
+        return self.players.index(token) + 1
+
+    def _forget(self, token: str) -> None:
+        self.peers.pop(token, None)
+        pid = self._pid(token)
+        if pid is not None:
+            self.others.pop(pid, None) 
+
     def _forget_silent_peers(self, now: float) -> None:
         for token in [t for t, (seen, _) in self.peers.items() if now - seen > TIMEOUT]:
-            del self.peers[token]
+            self._forget(token)
 
     def _receive(self) -> None:
         while True:
@@ -183,7 +196,7 @@ class Rede:
         pass  # basta ter atualizado self.peers
 
     def _on_bye(self, token: str, fields: list[str]) -> None:
-        self.peers.pop(token, None)
+        self._forget(token)
 
     def _on_start(self, token: str, fields: list[str]) -> None:
         if self.fase is not Fase.LOBBY:
@@ -193,3 +206,10 @@ class Rede:
         else:
             # Começou um jogo sem nós: ficamos de fora enquanto ele durar.
             self._busy_until = time.perf_counter() + BUSY_TIME
+
+    def _on_pos(self, token: str, fields: list[str]) -> None:
+        pid = self._pid(token)
+        if self.fase is not Fase.JOGO or pid is None:
+            return  # posição de outra partida
+        x, y, dead, ball_state = fields
+        self.others[pid] = (round(float(x)), round(float(y)), dead == "1", ball_state)
