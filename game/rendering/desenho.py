@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pygame
 
 from game.entities.bola import Bola
@@ -11,6 +13,25 @@ from game.entities.plataforma_vitoria import PlataformaVitoria
 
 
 BACKGROUND = (22, 27, 43)
+
+SPRITES_DIR = Path(__file__).resolve().parents[2] / "sprites" / "final"
+_sprites: dict[str, pygame.Surface] = {}
+_sprites_escalados: dict[tuple[str, tuple[int, int]], pygame.Surface] = {}
+
+
+def _sprite_plataforma(nome: str, tamanho: tuple[int, int]) -> pygame.Surface:
+    """Carrega (uma vez) o sprite e devolve-o escalado ao tamanho da plataforma."""
+    chave = (nome, tamanho)
+    escalado = _sprites_escalados.get(chave)
+    if escalado is None:
+        original = _sprites.get(nome)
+        if original is None:
+            original = pygame.image.load(SPRITES_DIR / f"{nome}.png").convert_alpha()
+            _sprites[nome] = original
+        # scale (sem suavizar) para manter o aspeto pixel art.
+        escalado = pygame.transform.scale(original, tamanho)
+        _sprites_escalados[chave] = escalado
+    return escalado
 
 
 def limpar_ecra(screen: pygame.Surface) -> None:
@@ -33,23 +54,24 @@ def desenhar_plataforma(
         platform.height,
     )
     if isinstance(platform, Laser):
-        color = (255, 65, 75)
+        sprite = "laser"
     elif isinstance(platform, PlataformaVitoria):
-        color = (255, 205, 70)
+        sprite = "victory"
     elif isinstance(platform, PlataformaSaltitante):
-        color = (190, 120, 255)
+        sprite = "jumper"
     elif isinstance(platform, PlataformaInversa):
-        color = (255, 155, 90)
+        sprite = "inverse"
     elif isinstance(platform, PlataformaMovivel):
-        color = (80, 210, 220)
+        sprite = "moving"
     elif platform.shared:
-        color = (190, 195, 210)
+        # Partilhadas (inclui a inicial) nunca se partem.
+        sprite = "unbreakable"
     elif platform.player_mask & 1:
-        color = PLAYER_COLORS[0]
+        sprite = "default"
     else:
         return
 
-    pygame.draw.rect(screen, color, platform_rect, border_radius=7)
+    screen.blit(_sprite_plataforma(sprite, platform_rect.size), platform_rect)
 
 
 def desenhar_bola(
