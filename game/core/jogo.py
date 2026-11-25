@@ -7,6 +7,7 @@ from game.core.estados_partida import (
     Ganhou,
     Running,
 )
+from game.core.colisao import alcance_vertical, circulo_intersecta_retangulo
 from game.core.mapa import DEFAULT_MAP_PATH, carregar_dados_mapa, ler_mapa
 from game.entities.bola import BALL_RADIUS, Bola
 from game.entities.laser import Laser
@@ -109,11 +110,11 @@ class Jogo:
             min(self.world_width - self.ball.radius, self.ball.x),
         )
 
-        old_bottom = self.ball.y + self.ball.radius
-        old_top = self.ball.y - self.ball.radius
+        old_y = self.ball.y
         self.ball.update(dt)
-        new_bottom = self.ball.y + self.ball.radius
-        new_top = self.ball.y - self.ball.radius
+        new_y = self.ball.y
+        ball_x = self.ball.x
+        radius = self.ball.radius
 
         active_platforms = tuple(
             platform for platform in self.platforms if not platform.destroyed
@@ -123,16 +124,22 @@ class Jogo:
             for platform in active_platforms:
                 if not isinstance(platform, PlataformaInversa):
                     continue
-                platform_left = min(platform.x, platform.previous_x)
-                platform_right = max(platform.x, platform.previous_x) + platform.width
+                if not platform.player_mask & 1:
+                    continue
+                # Alcance do círculo acima do centro sobre a aresta de baixo.
+                reach = alcance_vertical(
+                    ball_x,
+                    radius,
+                    min(platform.x, platform.previous_x),
+                    max(platform.x, platform.previous_x) + platform.width,
+                )
+                if reach is None:
+                    continue
                 if (
-                    platform.player_mask & 1
-                    and old_top >= platform.previous_y + platform.height
-                    and new_top <= platform.y + platform.height
-                    and self.ball.x + self.ball.radius > platform_left
-                    and self.ball.x - self.ball.radius < platform_right
+                    old_y - reach >= platform.previous_y + platform.height
+                    and new_y - reach <= platform.y + platform.height
                 ):
-                    self.ball.y = platform.y + platform.height + self.ball.radius
+                    self.ball.y = platform.y + platform.height + reach
                     self.ball.velocity_y = abs(self.ball.velocity_y)
                     hit_inverted_underside = True
                     break
@@ -141,21 +148,25 @@ class Jogo:
             for platform in active_platforms:
                 if isinstance(platform, (Laser, PlataformaInversa)):
                     continue
-                platform_left = min(platform.x, platform.previous_x)
-                platform_right = max(platform.x, platform.previous_x) + platform.width
-                if (
-                    platform.player_mask & 1
-                    and old_bottom <= platform.previous_y
-                    and new_bottom >= platform.y
-                    and self.ball.x + self.ball.radius > platform_left
-                    and self.ball.x - self.ball.radius < platform_right
-                ):
+                if not platform.player_mask & 1:
+                    continue
+                # Alcance do círculo abaixo do centro sobre a aresta de cima
+                # (menor que o raio quando a bola apanha só o canto).
+                reach = alcance_vertical(
+                    ball_x,
+                    radius,
+                    min(platform.x, platform.previous_x),
+                    max(platform.x, platform.previous_x) + platform.width,
+                )
+                if reach is None:
+                    continue
+                if old_y + reach <= platform.previous_y and new_y + reach >= platform.y:
                     if not platform.shared:
                         platform.player_mask &= ~1
                         platform.destroyed = platform.player_mask == 0
                         if self.ball.pierce():
                             continue
-                    self.ball.y = platform.y - self.ball.radius
+                    self.ball.y = platform.y - reach
                     if isinstance(platform, PlataformaVitoria):
                         self.change_state(Ganhou())
                         return
@@ -167,10 +178,15 @@ class Jogo:
 
         if any(
             isinstance(platform, Laser)
-            and self.ball.x + self.ball.radius >= platform.x
-            and self.ball.x - self.ball.radius <= platform.x + platform.width
-            and self.ball.y + self.ball.radius >= platform.y
-            and self.ball.y - self.ball.radius <= platform.y + platform.height
+            and circulo_intersecta_retangulo(
+                self.ball.x,
+                self.ball.y,
+                radius,
+                platform.x,
+                platform.y,
+                platform.width,
+                platform.height,
+            )
             for platform in active_platforms
         ):
             self.ball.dead = True
