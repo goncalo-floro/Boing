@@ -1,3 +1,4 @@
+import math
 from pathlib import Path
 
 import pygame
@@ -72,6 +73,73 @@ def desenhar_plataforma(
         return
 
     screen.blit(_sprite_plataforma(sprite, platform_rect.size), platform_rect)
+
+
+VICTORY_ARROW_MARGIN = 26
+_seta_vitoria: pygame.Surface | None = None
+_setas_rodadas: dict[int, pygame.Surface] = {}
+
+
+def _sprite_seta(angulo: int) -> pygame.Surface:
+    """Seta (a apontar para cima no PNG) recortada e rodada `angulo` graus."""
+    global _seta_vitoria
+    if _seta_vitoria is None:
+        original = pygame.image.load(SPRITES_DIR / "arrow.png").convert_alpha()
+        # O PNG tem margem transparente: fica só com a parte visível.
+        _seta_vitoria = original.subsurface(original.get_bounding_rect()).copy()
+    rodada = _setas_rodadas.get(angulo)
+    if rodada is None:
+        rodada = pygame.transform.rotate(_seta_vitoria, angulo)
+        _setas_rodadas[angulo] = rodada
+    return rodada
+
+
+def desenhar_seta_vitoria(
+    screen: pygame.Surface,
+    platforms: list[Plataforma],
+    ball: Bola,
+    camera_y: float,
+    camera_x: float = 0.0,
+) -> None:
+    """Seta na borda do ecrã a apontar para a plataforma de vitória fora de vista."""
+    vitorias = [p for p in platforms if isinstance(p, PlataformaVitoria)]
+    if not vitorias:
+        return
+    alvo = min(
+        vitorias,
+        key=lambda p: (p.x + p.width / 2 - ball.x) ** 2 + (p.y - ball.y) ** 2,
+    )
+    alvo_rect = pygame.Rect(
+        round(alvo.x - camera_x),
+        round(alvo.y - camera_y),
+        alvo.width,
+        alvo.height,
+    )
+    if screen.get_rect().colliderect(alvo_rect):
+        return
+
+    meio_w = screen.get_width() / 2
+    meio_h = screen.get_height() / 2
+    dx = alvo_rect.centerx - meio_w
+    dy = alvo_rect.centery - meio_h
+    # Avança do centro na direção do alvo até bater na borda (com margem).
+    limites = []
+    if dx:
+        limites.append((meio_w - VICTORY_ARROW_MARGIN) / abs(dx))
+    if dy:
+        limites.append((meio_h - VICTORY_ARROW_MARGIN) / abs(dy))
+    t = min(limites)
+
+    # Pequeno vaivém na direção do alvo para chamar a atenção.
+    distancia = math.hypot(dx, dy)
+    vaivem = 4 * math.sin(pygame.time.get_ticks() / 150)
+    pos_x = meio_w + dx * t + dx / distancia * vaivem
+    pos_y = meio_h + dy * t + dy / distancia * vaivem
+
+    # O sprite aponta para cima; rotate() roda no sentido anti-horário.
+    angulo = round(math.degrees(math.atan2(-dx, -dy)))
+    seta = _sprite_seta(angulo)
+    screen.blit(seta, seta.get_rect(center=(round(pos_x), round(pos_y))))
 
 
 def desenhar_bola(
