@@ -3,6 +3,7 @@ import threading
 import time
 
 PORT = 8080
+MIN_PLAYERS = 2
 MAX_PLAYERS = 4
 TIMEOUT = 5.0  # segundos sem mensagens até o jogador ser removido
 
@@ -52,7 +53,7 @@ def handle_message(msg, addr):
   elif addr not in client_ids:
     return
   elif msg == "start":
-    if not started:
+    if not started and len(client_ids) >= MIN_PLAYERS:
       started = True
       print(f"[SERVER] Game started with {len(client_ids)} player(s)!")
   elif msg == "bye":

@@ -5,6 +5,8 @@ import time
 
 PORT = 8080
 HELLO_INTERVAL = 0.5
+MIN_PLAYERS = 2
+MAX_PLAYERS = 4
 
 
 class Rede:
@@ -38,8 +40,15 @@ class Rede:
             self._last_hello = now
             self._send("hello")
 
+    @property
+    def can_start(self) -> bool:
+        return (
+            self.player_id is not None
+            and MIN_PLAYERS <= len(self.lobby_players) <= MAX_PLAYERS
+        )
+
     def start(self) -> None:
-        if self.player_id is not None:
+        if self.can_start:
             self._send("start")
 
     def send_position(self, ball) -> None:

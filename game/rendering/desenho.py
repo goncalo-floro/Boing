@@ -308,6 +308,7 @@ def desenhar_lobby_online(
     full: bool,
     button: pygame.Rect,
     back_button: pygame.Rect,
+    can_start: bool = True,
 ) -> None:
     limpar_ecra(screen)
     center_x = screen.get_width() / 2
@@ -331,7 +332,7 @@ def desenhar_lobby_online(
         if pid == player_id:
             pygame.draw.circle(screen, white, pos, 24, 2)
 
-    enabled = player_id is not None
+    enabled = can_start
     if not enabled:
         color = (80, 85, 100)
     elif button.collidepoint(pygame.mouse.get_pos()):
@@ -342,8 +343,13 @@ def desenhar_lobby_online(
     label = font.render("START", True, white)
     screen.blit(label, label.get_rect(center=button.center))
 
-    hint = font.render("Click or press Enter to start", True, (150, 155, 175))
-    screen.blit(hint, hint.get_rect(center=(center_x, button.bottom + 28)))
+    hint_text = (
+        "Click or press Enter to start"
+        if enabled
+        else "Waiting for at least 2 players to start..."
+    )
+    hint = font.render(hint_text, True, (150, 155, 175))
+    screen.blit(hint, hint.get_rect(center=(center_x, (button.bottom + back_button.top) / 2)))
 
     back_color = (
         (83, 210, 153)
@@ -361,14 +367,61 @@ def desenhar_lobby_online(
     )
 
 
+COIN_SCALE = 3
+_moeda: pygame.Surface | None = None
+
+
+def _sprite_moeda() -> pygame.Surface:
+    global _moeda
+    if _moeda is None:
+        original = pygame.image.load(SPRITES_DIR / "coin.png").convert_alpha()
+        recorte = original.subsurface(original.get_bounding_rect())
+        _moeda = pygame.transform.scale_by(recorte, COIN_SCALE)
+    return _moeda
+
+
+def desenhar_moedas(
+    screen: pygame.Surface,
+    font: pygame.font.Font,
+    coins: int,
+) -> None:
+    """Moeda no canto superior esquerdo com a quantidade à direita."""
+    moeda = _sprite_moeda()
+    rect = moeda.get_rect(topleft=(16, 16))
+    screen.blit(moeda, rect)
+    texto = font.render(str(coins), True, (255, 220, 90))
+    screen.blit(texto, texto.get_rect(midleft=(rect.right + 10, rect.centery)))
+
+
+def _desenhar_ganho_moedas(
+    screen: pygame.Surface,
+    font: pygame.font.Font,
+    coins: int,
+    center: tuple[float, float],
+) -> None:
+    if not coins:
+        return
+    moeda = _sprite_moeda()
+    texto = font.render(f"+{coins}", True, (255, 220, 90))
+    largura = moeda.get_width() + 8 + texto.get_width()
+    x = round(center[0] - largura / 2)
+    screen.blit(moeda, moeda.get_rect(midleft=(x, center[1])))
+    screen.blit(
+        texto,
+        texto.get_rect(midleft=(x + moeda.get_width() + 8, center[1])),
+    )
+
+
 def desenhar_lobby_principal(
     screen: pygame.Surface,
     font: pygame.font.Font,
     online_button: pygame.Rect,
     local_button: pygame.Rect,
     error_message: str | None,
+    coins: int = 0,
 ) -> None:
     limpar_ecra(screen)
+    desenhar_moedas(screen, font, coins)
     center_x = screen.get_width() // 2
     white = (240, 243, 250)
 
@@ -439,10 +492,14 @@ def desenhar_scoreboard(
     map_mode: str,
     retry_button: pygame.Rect,
     back_button: pygame.Rect,
+    coins_earned: int = 0,
 ) -> None:
     limpar_ecra(screen)
     center_x = screen.get_width() / 2
     white = (240, 243, 250)
+    _desenhar_ganho_moedas(
+        screen, font, coins_earned, (center_x, retry_button.top - 22)
+    )
 
     title_text = "Co-op victory!" if map_mode == "coop" else "Leaderboard"
     title = font.render(title_text, True, white)
