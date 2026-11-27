@@ -1,7 +1,7 @@
 import pygame
 
 from game.input.command import (
-    BackToLobby,
+    BackToRoomList,
     EnterOnlineGame,
     StartOnlineGame,
 )
@@ -19,20 +19,17 @@ class OnlineModeState(Estado):
             {
                 "start_online": StartOnlineGame(engine),
                 "enter_online_game": EnterOnlineGame(engine),
-                "back_to_lobby": BackToLobby(engine),
+                "back_to_rooms": BackToRoomList(engine),
             },
         )
 
     def update(self, dt: float) -> None:
         engine = self.engine
-        if engine.rede is None:
-            raise RuntimeError("Online mode has no server connection.")
-        engine.rede.update_lobby()
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 engine.input_handler.execute("quit", dt)
             elif event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
-                engine.input_handler.execute("back_to_lobby", dt)
+                engine.input_handler.execute("back_to_rooms", dt)
             elif (
                 (
                     event.type == pygame.MOUSEBUTTONDOWN
@@ -54,7 +51,7 @@ class OnlineModeState(Estado):
                     event.type == pygame.MOUSEBUTTONDOWN
                     and engine.online_back_button.collidepoint(event.pos)
                 ):
-                    engine.input_handler.execute("back_to_lobby", dt)
+                    engine.input_handler.execute("back_to_rooms", dt)
                 else:
                     engine.input_handler.execute("start_online", dt)
             elif event.type in (
@@ -71,7 +68,7 @@ class OnlineModeState(Estado):
     def draw(self) -> None:
         engine = self.engine
         if engine.rede is None:
-            raise RuntimeError("Online mode has no server connection.")
+            raise RuntimeError("Online mode has no network connection.")
         desenhar_lobby_online(
             engine.screen,
             engine.font,
@@ -80,4 +77,12 @@ class OnlineModeState(Estado):
             engine.rede.full,
             engine.start_button,
             engine.online_back_button,
+            engine.rede.room or "",
+            engine.rede.room_name,
+            engine.rede.room_code,
+            engine.rede.room_is_private,
+            engine.rede.room_map_name,
+            engine.rede.host_id,
+            engine.rede.is_host,
+            engine.rede.can_start,
         )

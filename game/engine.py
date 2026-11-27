@@ -12,7 +12,7 @@ from game.input.input_handler import InputHandler
 from game.menus.estado import Estado
 from game.menus.jogo import PlayingState
 from game.menus.lobby import LobbyState
-from game.menus.online_mode import OnlineModeState
+from game.menus.room_list import RoomListState
 from game.rede import Rede
 from game.rendering.debug import desenhar_debug
 from game.rendering.desenho import (
@@ -21,6 +21,7 @@ from game.rendering.desenho import (
     desenhar_fantasma,
     desenhar_interface,
     desenhar_plataforma,
+    desenhar_seta_vitoria,
     limpar_ecra,
 )
 
@@ -47,7 +48,7 @@ CONTROLLER_DEADZONE = 16000
 
 
 class EnginePygame:
-    def __init__(self, host: str = "127.0.0.1") -> None:
+    def __init__(self) -> None:
         pygame.init()
         self.screen = pygame.display.set_mode((WORLD_WIDTH, WORLD_HEIGHT))
         pygame.display.set_caption("Bola Saltitante")
@@ -61,7 +62,6 @@ class EnginePygame:
         self.controllers: list[controller.Controller] = []
         self._controller_dive_held: set[int] = set()
         self.running = True
-        self.host = host
         self.online = False
         self.rede: Rede | None = None
         self.map_path: str | Path = DEFAULT_MAP_PATH
@@ -70,9 +70,20 @@ class EnginePygame:
         self.local_button = pygame.Rect(0, 0, 250, 58)
         self.local_button.center = (WORLD_WIDTH // 2, 370)
         self.start_button = pygame.Rect(0, 0, 200, 56)
-        self.start_button.center = (WORLD_WIDTH // 2, 380)
+        self.start_button.center = (WORLD_WIDTH // 2, 345)
         self.online_back_button = pygame.Rect(0, 0, 200, 56)
         self.online_back_button.center = (WORLD_WIDTH // 2, 465)
+        self.create_room_button = pygame.Rect(0, 0, 200, 56)
+        self.create_room_button.center = (WORLD_WIDTH // 2 - 220, 490)
+        self.refresh_rooms_button = pygame.Rect(0, 0, 200, 56)
+        self.refresh_rooms_button.center = (WORLD_WIDTH // 2, 490)
+        self.room_list_back_button = pygame.Rect(0, 0, 200, 56)
+        self.room_list_back_button.center = (WORLD_WIDTH // 2 + 220, 490)
+        # Botões dos formulários (criar sala e entrar por código), abaixo dos campos.
+        self.form_confirm_button = pygame.Rect(0, 0, 200, 56)
+        self.form_confirm_button.center = (WORLD_WIDTH // 2 - 110, 475)
+        self.form_back_button = pygame.Rect(0, 0, 200, 56)
+        self.form_back_button.center = (WORLD_WIDTH // 2 + 110, 475)
         self.retry_button = pygame.Rect(0, 0, 220, 56)
         self.retry_button.center = (WORLD_WIDTH // 2 - 120, 400)
         self.back_button = pygame.Rect(0, 0, 220, 56)
@@ -125,11 +136,10 @@ class EnginePygame:
         if self.rede is not None:
             self.rede.close()
             self.rede = None
-        rede = Rede(self.host)
-        self.rede = rede
+        self.rede = Rede()
         self.online = True
         self.map_path = DEFAULT_MAP_PATH
-        self.change_state(OnlineModeState(self))
+        self.change_state(RoomListState(self))
 
     def start_local_game(self, map_path: str | Path) -> None:
         jogo = Jogo(map_path)
@@ -143,6 +153,8 @@ class EnginePygame:
         while self.running:
             self.frame_ms = self.clock.tick(FPS)
             dt = min(self.frame_ms / 1000, 0.033)
+            if self.rede is not None:
+                self.rede.update()
             self.state.update(dt)
             self.state.draw()
             pygame.display.flip()
@@ -226,7 +238,7 @@ class EnginePygame:
 
             self.input_handler.execute(action, dt, player)
 
-    def _draw(self, tempo: float) -> None:
+    def _draw(self, tempo: float, show_countdown: bool = True) -> None:
         limpar_ecra(self.screen)
         for platform in self.jogo.platforms:
             desenhar_plataforma(
@@ -254,6 +266,13 @@ class EnginePygame:
                 self.jogo.camera_y,
                 self.jogo.camera_x,
             )
+        desenhar_seta_vitoria(
+            self.screen,
+            self.jogo.platforms,
+            self.jogo.ball,
+            self.jogo.camera_y,
+            self.jogo.camera_x,
+        )
         desenhar_interface(
             self.screen,
             tempo,
@@ -263,7 +282,7 @@ class EnginePygame:
             waiting_for_players=self.online,
         )
         match_text = self.jogo.estado.hud_text()
-        if match_text is not None:
+        if show_countdown and match_text is not None:
             desenhar_contagem(self.screen, self.big_font, match_text)
         if self.debug and not self.online:
             desenhar_debug(

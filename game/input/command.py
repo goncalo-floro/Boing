@@ -148,8 +148,83 @@ class StartOnlineGame(Command):
 
     def execute(self, dt):
         if self.receiver.rede is None:
-            raise RuntimeError("No server connection is available.")
+            raise RuntimeError("No network connection is available.")
         self.receiver.rede.start()
+
+
+class CreateRoom(Command):
+    def __init__(self, receiver):
+        self.receiver = receiver
+
+    def execute(self, dt):
+        # Abre o formulário; a sala só é criada quando ele for confirmado.
+        from game.menus.create_room import CreateRoomState
+
+        self.receiver.change_state(CreateRoomState(self.receiver))
+
+
+class RefreshRoomList(Command):
+    # O recetor é o menu da lista de salas: é ele que guarda a lista pedida.
+    def __init__(self, receiver):
+        self.receiver = receiver
+
+    def execute(self, dt):
+        self.receiver.refresh()
+
+
+class JoinRoom(Command):
+    # Ao contrário dos outros, este comando leva parâmetros (a sala, o
+    # código e o mapa local), por isso é criado no momento do clique em vez
+    # de ficar no InputHandler.
+    def __init__(self, receiver, room_id, name, code, mapa, as_host=False):
+        self.receiver = receiver
+        self.room_id = room_id
+        self.name = name
+        self.code = code
+        self.mapa = mapa  # MapaDisponivel: o nosso ficheiro do mapa da sala
+        self.as_host = as_host  # True quando somos nós a criar a sala
+
+    def execute(self, dt):
+        from game.menus.online_mode import OnlineModeState
+
+        if self.receiver.rede is None:
+            raise RuntimeError("No network connection is available.")
+        self.receiver.rede.join_room(
+            self.room_id,
+            self.name,
+            self.code,
+            self.mapa.name,
+            self.mapa.signature,
+            self.as_host,
+        )
+        self.receiver.map_path = self.mapa.path
+        self.receiver.change_state(OnlineModeState(self.receiver))
+
+
+class AskRoomCode(Command):
+    # Sala privada: antes de entrar pede-se o código.
+    def __init__(self, receiver, sala, mapa):
+        self.receiver = receiver
+        self.sala = sala
+        self.mapa = mapa
+
+    def execute(self, dt):
+        from game.menus.room_code import RoomCodeState
+
+        self.receiver.change_state(RoomCodeState(self.receiver, self.sala, self.mapa))
+
+
+class BackToRoomList(Command):
+    def __init__(self, receiver):
+        self.receiver = receiver
+
+    def execute(self, dt):
+        from game.menus.room_list import RoomListState
+
+        if self.receiver.rede is None:
+            raise RuntimeError("No network connection is available.")
+        self.receiver.rede.leave_room()
+        self.receiver.change_state(RoomListState(self.receiver))
 
 
 class EnterOnlineGame(Command):
@@ -192,7 +267,7 @@ class RestartOnlineGame(Command):
 
     def execute(self, dt):
         if self.receiver.rede is None:
-            raise RuntimeError("No server connection is available.")
+            raise RuntimeError("No network connection is available.")
         self.receiver.rede.restart()
 
 

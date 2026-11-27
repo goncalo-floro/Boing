@@ -13,20 +13,55 @@ python -m pip install -r requirements.txt
 python main.py
 ```
 
-Ao arrancar, escolhe **Modo online** para ligar ao servidor e jogar no mapa
-predefinido, ou **Modo local** para selecionar um ficheiro CSV do computador e
-abrir esse nível sem ligação ao servidor. Depois do nível local, o ecrã de
+Ao arrancar, escolhe **Modo online** para jogar com outros jogadores da mesma
+rede, num dos mapas da pasta `maps/`, ou **Modo local** para selecionar um ficheiro CSV do
+computador e abrir esse nível sozinho. Depois do nível local, o ecrã de
 resultado permite tentar novamente ou voltar ao lobby. No scoreboard online,
-podes escolher jogar novamente ou voltar ao lobby principal. Durante a ligação
-ao servidor, **Back to lobby** ou `Esc` regressa ao lobby principal; ao escolher
-Online novamente, é criada uma nova ligação.
+podes escolher jogar novamente ou voltar ao lobby principal. No lobby de uma
+sala, **Leave room** ou `Esc` sai da sala e volta à lista de salas.
 
-Para iniciar o servidor multijogador, abre outro terminal na pasta do projeto
-e executa:
+## Multijogador
 
-```bash
-python server.py
-```
+Não há servidor: os jogos falam diretamente uns com os outros por UDP
+multicast (grupo `239.255.0.1`, porta `8081`). Basta que todos os jogadores
+estejam na **mesma rede local** e corram `python main.py`. Também dá para abrir
+vários jogos no mesmo computador para testar.
+
+- Cada jogo gera um identificador aleatório; os ids/cores (1-4) saem da
+  ordenação desses identificadores, por isso todos os jogos chegam aos mesmos.
+- Só o **host** da sala pode carregar **START** (no lobby aparece `host` por
+  baixo da sua cor; os outros veem "Waiting for the host to start..."). Quem
+  cria a sala é o host. Se o host sair (ou deixar de responder durante 5 s),
+  o novo host é escolhido por todos com a mesma regra (o menor identificador
+  de quem ficou), por isso todos chegam ao mesmo sem precisar de servidor.
+- Quem chegar depois de uma partida começar fica a ver "Lobby is full" até
+  essa partida acabar.
+- Se os outros jogadores não aparecerem, confirma que a firewall deixa passar
+  UDP na porta `8081` (o Windows costuma perguntar na primeira vez) e que a
+  rede não bloqueia multicast (algumas redes de universidade/hotspots
+  bloqueiam).
+
+### Salas
+
+Ao escolher **Modo online** aparece a lista das salas que existem na rede.
+Cada sala tem até 4 jogadores e joga-se independentemente das outras.
+
+- **Create room** (`C`): pede o nome da sala, o **mapa** (setas
+  esquerda/direita ou clique, entre os `.csv` válidos da pasta `maps/`) e um
+  código opcional. Sem código a sala é **pública**; com código é **privada**.
+- Todos os jogadores da sala têm de ter o mapa na sua pasta `maps/`, com o
+  mesmo nome e o mesmo conteúdo (a sala anuncia o nome e um hash do mapa).
+  Salas cujo mapa não tens aparecem a cinzento com `no map: <nome>`.
+- A lista não muda a cada frame: é pedida de 3 em 3 segundos (como se fosse a
+  um servidor) ou quando carregas **Refresh** / `R`; o topo mostra há quanto
+  tempo foi atualizada. Ao entrar, o estado atual da sala é confirmado; se já
+  não der para entrar, a lista é atualizada.
+- Para entrar, clica na sala ou carrega `1`-`5`. Numa sala pública entra-se
+  logo; numa privada (marcada com `private`) é pedido o código.
+- Ao lado do nome aparece o id da sala (ex.: `#K7QF`), que distingue salas com
+  o mesmo nome. Salas cheias ou a jogar aparecem a cinzento.
+- O código nunca é enviado pela rede, só um hash dele. Como não há servidor,
+  isto evita que o código ande à vista, mas não é segurança a sério.
 
 ## Dev tools
 

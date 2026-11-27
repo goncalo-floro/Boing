@@ -55,9 +55,10 @@ class PauseState(Estado):
             self.engine.states[-2].simulate(dt)
 
     def draw(self) -> None:
-        # Desenha o jogo por baixo e o menu por cima.
+        # Desenha o jogo por baixo (sem a contagem, que ficava atrás dos
+        # botões) e o menu por cima.
         engine = self.engine
-        engine.states[-2].draw()
+        engine._draw(engine.states[-2].tempo, show_countdown=False)
         desenhar_pausa(
             engine.screen,
             engine.font,
