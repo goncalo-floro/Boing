@@ -17,9 +17,8 @@ Ao arrancar, escolhe **Modo online** para jogar no mapa predefinido com outros
 jogadores da mesma rede, ou **Modo local** para selecionar um ficheiro CSV do
 computador e abrir esse nível sozinho. Depois do nível local, o ecrã de
 resultado permite tentar novamente ou voltar ao lobby. No scoreboard online,
-podes escolher jogar novamente ou voltar ao lobby principal. No lobby online,
-**Back to lobby** ou `Esc` regressa ao lobby principal; ao escolher Online
-novamente, é criada uma nova ligação.
+podes escolher jogar novamente ou voltar ao lobby principal. No lobby de uma
+sala, **Leave room** ou `Esc` sai da sala e volta à lista de salas.
 
 ## Multijogador
 
@@ -36,6 +35,20 @@ vários jogos no mesmo computador para testar.
   UDP na porta `8081` (o Windows costuma perguntar na primeira vez) e que a
   rede não bloqueia multicast (algumas redes de universidade/hotspots
   bloqueiam).
+
+### Salas
+
+Ao escolher **Modo online** aparece a lista das salas que existem na rede.
+Cada sala tem até 4 jogadores e joga-se independentemente das outras.
+
+- **Create room** (`C`): pede o nome da sala e um código opcional. Sem código
+  a sala é **pública**; com código é **privada**.
+- Para entrar, clica na sala ou carrega `1`-`5`. Numa sala pública entra-se
+  logo; numa privada (marcada com `private`) é pedido o código.
+- Ao lado do nome aparece o id da sala (ex.: `#K7QF`), que distingue salas com
+  o mesmo nome. Salas cheias ou a jogar aparecem a cinzento.
+- O código nunca é enviado pela rede, só um hash dele. Como não há servidor,
+  isto evita que o código ande à vista, mas não é segurança a sério.
 
 ## Criar ou editar mapas
 

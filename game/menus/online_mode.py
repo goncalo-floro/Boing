@@ -1,7 +1,7 @@
 import pygame
 
 from game.input.command import (
-    BackToLobby,
+    BackToRoomList,
     EnterOnlineGame,
     StartOnlineGame,
 )
@@ -19,7 +19,7 @@ class OnlineModeState(Estado):
             {
                 "start_online": StartOnlineGame(engine),
                 "enter_online_game": EnterOnlineGame(engine),
-                "back_to_lobby": BackToLobby(engine),
+                "back_to_rooms": BackToRoomList(engine),
             },
         )
 
@@ -29,7 +29,7 @@ class OnlineModeState(Estado):
             if event.type == pygame.QUIT:
                 engine.input_handler.execute("quit", dt)
             elif event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
-                engine.input_handler.execute("back_to_lobby", dt)
+                engine.input_handler.execute("back_to_rooms", dt)
             elif (
                 (
                     event.type == pygame.MOUSEBUTTONDOWN
@@ -51,7 +51,7 @@ class OnlineModeState(Estado):
                     event.type == pygame.MOUSEBUTTONDOWN
                     and engine.online_back_button.collidepoint(event.pos)
                 ):
-                    engine.input_handler.execute("back_to_lobby", dt)
+                    engine.input_handler.execute("back_to_rooms", dt)
                 else:
                     engine.input_handler.execute("start_online", dt)
             elif event.type in (

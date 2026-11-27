@@ -276,10 +276,10 @@ def desenhar_lobby_online(
         else (60, 75, 100)
     )
     pygame.draw.rect(screen, back_color, back_button, border_radius=10)
-    back_label = font.render("Back to lobby", True, white)
+    back_label = font.render("Leave room", True, white)
     screen.blit(back_label, back_label.get_rect(center=back_button.center))
 
-    back_hint = font.render("Press Esc to return to the lobby", True, (150, 155, 175))
+    back_hint = font.render("Press Esc to go back to the room list", True, (150, 155, 175))
     screen.blit(
         back_hint,
         back_hint.get_rect(center=(center_x, back_button.bottom + 25)),
