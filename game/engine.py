@@ -65,21 +65,18 @@ class EnginePygame:
         self.local_button = pygame.Rect(0, 0, 250, 58)
         self.local_button.center = (WORLD_WIDTH // 2, 370)
         self.start_button = pygame.Rect(0, 0, 200, 56)
-        self.start_button.center = (WORLD_WIDTH // 2, 380)
+        self.start_button.center = (WORLD_WIDTH // 2, 345)
         self.online_back_button = pygame.Rect(0, 0, 200, 56)
         self.online_back_button.center = (WORLD_WIDTH // 2, 465)
-        self.create_public_button = pygame.Rect(0, 0, 220, 52)
-        self.create_public_button.center = (WORLD_WIDTH // 2 - 240, 440)
-        self.create_private_button = pygame.Rect(0, 0, 220, 52)
-        self.create_private_button.center = (WORLD_WIDTH // 2, 440)
-        self.enter_code_button = pygame.Rect(0, 0, 220, 52)
-        self.enter_code_button.center = (WORLD_WIDTH // 2 + 240, 440)
-        self.room_list_back_button = pygame.Rect(0, 0, 220, 52)
-        self.room_list_back_button.center = (WORLD_WIDTH // 2, 505)
-        self.code_join_button = pygame.Rect(0, 0, 200, 56)
-        self.code_join_button.center = (WORLD_WIDTH // 2 - 110, 400)
-        self.code_back_button = pygame.Rect(0, 0, 200, 56)
-        self.code_back_button.center = (WORLD_WIDTH // 2 + 110, 400)
+        self.create_room_button = pygame.Rect(0, 0, 220, 56)
+        self.create_room_button.center = (WORLD_WIDTH // 2 - 120, 490)
+        self.room_list_back_button = pygame.Rect(0, 0, 220, 56)
+        self.room_list_back_button.center = (WORLD_WIDTH // 2 + 120, 490)
+        # Botões dos formulários (criar sala e entrar por código).
+        self.form_confirm_button = pygame.Rect(0, 0, 200, 56)
+        self.form_confirm_button.center = (WORLD_WIDTH // 2 - 110, 440)
+        self.form_back_button = pygame.Rect(0, 0, 200, 56)
+        self.form_back_button.center = (WORLD_WIDTH // 2 + 110, 440)
         self.retry_button = pygame.Rect(0, 0, 220, 56)
         self.retry_button.center = (WORLD_WIDTH // 2 - 120, 400)
         self.back_button = pygame.Rect(0, 0, 220, 56)
@@ -226,7 +223,7 @@ class EnginePygame:
 
             self.input_handler.execute(action, dt, player)
 
-    def _draw(self, tempo: float) -> None:
+    def _draw(self, tempo: float, show_countdown: bool = True) -> None:
         limpar_ecra(self.screen)
         for platform in self.jogo.platforms:
             desenhar_plataforma(
@@ -263,5 +260,5 @@ class EnginePygame:
             waiting_for_players=self.online,
         )
         match_text = self.jogo.estado.hud_text()
-        if match_text is not None:
+        if show_countdown and match_text is not None:
             desenhar_contagem(self.screen, self.big_font, match_text)

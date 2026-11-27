@@ -153,41 +153,45 @@ class StartOnlineGame(Command):
 
 
 class CreateRoom(Command):
-    def __init__(self, receiver, public):
+    def __init__(self, receiver):
         self.receiver = receiver
-        self.public = public
 
     def execute(self, dt):
-        from game.rede import new_room_code
+        # Abre o formulário; a sala só é criada quando ele for confirmado.
+        from game.menus.create_room import CreateRoomState
 
-        JoinRoom(self.receiver, new_room_code(), self.public).execute(dt)
+        self.receiver.change_state(CreateRoomState(self.receiver))
 
 
 class JoinRoom(Command):
-    # Ao contrário dos outros, este comando leva um parâmetro (a sala), por
-    # isso é criado no momento do clique em vez de ficar no InputHandler.
-    def __init__(self, receiver, code, public=False):
+    # Ao contrário dos outros, este comando leva parâmetros (a sala e o
+    # código), por isso é criado no momento do clique em vez de ficar no
+    # InputHandler.
+    def __init__(self, receiver, room_id, name="", code=""):
         self.receiver = receiver
+        self.room_id = room_id
+        self.name = name
         self.code = code
-        self.public = public
 
     def execute(self, dt):
         from game.menus.online_mode import OnlineModeState
 
         if self.receiver.rede is None:
             raise RuntimeError("No network connection is available.")
-        self.receiver.rede.join_room(self.code, self.public)
+        self.receiver.rede.join_room(self.room_id, self.name, self.code)
         self.receiver.change_state(OnlineModeState(self.receiver))
 
 
-class EnterRoomCode(Command):
-    def __init__(self, receiver):
+class AskRoomCode(Command):
+    # Sala privada: antes de entrar pede-se o código.
+    def __init__(self, receiver, sala):
         self.receiver = receiver
+        self.sala = sala
 
     def execute(self, dt):
         from game.menus.room_code import RoomCodeState
 
-        self.receiver.change_state(RoomCodeState(self.receiver))
+        self.receiver.change_state(RoomCodeState(self.receiver, self.sala))
 
 
 class BackToRoomList(Command):

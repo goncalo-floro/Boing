@@ -39,10 +39,12 @@ class Partida:
         self._last_keepalive = 0.0
         self.reset()
 
-    def reset(self, public: bool = False) -> None:
+    def reset(self, lock: str = "", name: str = "") -> None:
         """Volta ao estado de quem acabou de entrar numa sala."""
-        # Sala pública: aparece na lista. Privada: só se entra pelo código.
-        self.public = public
+        # Anunciados no "hello" para a lista de salas: o cadeado (hash do
+        # código, "" se a sala for pública) e o nome.
+        self.lock = lock
+        self.room_name = name
         self.player_id: int | None = None
         self.full = False
         self.lobby_players: list[int] = []
@@ -99,7 +101,7 @@ class Partida:
             return
         self._last_keepalive = now
         if self.fase is Fase.LOBBY:
-            self._send("hello", int(self.public))
+            self._send("hello", self.lock, self.room_name)
         elif self.fase is Fase.FIM:
             # Continuar a mandar o tempo garante que quem ainda joga o recebe.
             self._send("fin", f"{self.finish_times[self.token]:.2f}")
@@ -166,10 +168,6 @@ class Partida:
             self._forget(token)
 
     def _on_hello(self, token: str, fields: list[str]) -> None:
-        # Quem entrou por código numa sala pública passa a anunciá-la também,
-        # para a sala não sair da lista quando quem a criou se for embora.
-        if fields[:1] == ["1"]:
-            self.public = True
         # Um jogador da partida voltou ao lobby (carregou "Play again"):
         # quem está no scoreboard volta com ele, como fazia o servidor.
         if self.fase is Fase.FIM and token in self.players:

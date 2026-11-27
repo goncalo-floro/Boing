@@ -78,5 +78,7 @@ class OnlineModeState(Estado):
             engine.start_button,
             engine.online_back_button,
             engine.rede.room or "",
-            engine.rede.room_is_public,
+            engine.rede.room_name,
+            engine.rede.room_code,
+            engine.rede.room_is_private,
         )

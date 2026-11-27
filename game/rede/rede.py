@@ -4,7 +4,7 @@ import time
 from game.rede.ligacao import Ligacao
 from game.rede.mensagem import Mensagem
 from game.rede.partida import Partida
-from game.rede.salas import ListaSalas, Sala
+from game.rede.salas import ListaSalas, Sala, clean_room_name, lock_for
 
 
 class Rede:
@@ -20,7 +20,8 @@ class Rede:
 
     def __init__(self) -> None:
         self.token = f"{random.getrandbits(32):08x}"
-        self.room: str | None = None  # None: ainda a escolher sala
+        self.room: str | None = None  # id da sala; None: ainda a escolher
+        self.room_code = ""  # código que escrevemos para entrar ("" se pública)
         self.ligacao = Ligacao()
         self.salas = ListaSalas()
         self.partida = Partida(self.token, self._send)
@@ -40,22 +41,29 @@ class Rede:
     def room_list(self) -> list[Sala]:
         return self.salas.as_list()
 
-    def find_room(self, code: str) -> Sala | None:
-        return self.salas.find(code)
+    def find_room(self, room_id: str) -> Sala | None:
+        return self.salas.find(room_id)
 
-    def join_room(self, code: str, public: bool = False) -> None:
+    def join_room(self, room_id: str, name: str = "", code: str = "") -> None:
+        """Entra numa sala; com código, a sala é (ou fica) privada."""
         self.leave_room()
-        self.room = code
-        self.partida.reset(public)
+        self.room = room_id
+        self.room_code = code
+        self.partida.reset(lock_for(room_id, code), clean_room_name(name))
 
     @property
-    def room_is_public(self) -> bool:
-        return self.partida.public
+    def room_name(self) -> str:
+        return self.partida.room_name
+
+    @property
+    def room_is_private(self) -> bool:
+        return bool(self.partida.lock)
 
     def leave_room(self) -> None:
         if self.room is not None:
             self._send("bye")
         self.room = None
+        self.room_code = ""
         self.partida.reset()
 
     def close(self) -> None:

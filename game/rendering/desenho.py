@@ -223,16 +223,21 @@ def desenhar_lobby_online(
     full: bool,
     button: pygame.Rect,
     back_button: pygame.Rect,
+    room_id: str,
+    room_name: str,
     room_code: str,
-    public: bool,
+    private: bool,
 ) -> None:
     limpar_ecra(screen)
     center_x = screen.get_width() / 2
     white = (240, 243, 250)
 
-    title = font.render(f"Room {room_code}", True, white)
+    title = font.render(f"{room_name or 'Room'}  #{room_id}", True, white)
     screen.blit(title, title.get_rect(center=(center_x, 105)))
-    visibility = "Public room" if public else "Private room - share the code to invite"
+    if private:
+        visibility = f"Private room - code {room_code} (share it to invite)"
+    else:
+        visibility = "Public room"
     subtitle = font.render(visibility, True, (150, 155, 175))
     screen.blit(subtitle, subtitle.get_rect(center=(center_x, 140)))
 
@@ -309,9 +314,14 @@ def desenhar_lista_salas(
             color = (60, 110, 150)
         pygame.draw.rect(screen, color, rect, border_radius=10)
         text_color = white if joinable else grey
-        name = font.render(f"{number}. Room {sala.code}", True, text_color)
-        screen.blit(name, name.get_rect(midleft=(rect.left + 18, rect.centery)))
+        name = font.render(f"{number}. {sala.title}", True, text_color)
+        name_rect = screen.blit(name, name.get_rect(midleft=(rect.left + 18, rect.centery)))
+        # O id distingue salas com o mesmo nome.
+        tag = font.render(f"#{sala.room_id}", True, grey)
+        screen.blit(tag, tag.get_rect(midleft=(name_rect.right + 10, rect.centery)))
         status = "playing" if sala.playing else f"{sala.players}/{len(PLAYER_COLORS)}"
+        if sala.private:
+            status = f"private  {status}"
         info = font.render(status, True, text_color)
         screen.blit(info, info.get_rect(midright=(rect.right - 18, rect.centery)))
 
@@ -321,51 +331,52 @@ def desenhar_lista_salas(
         text = font.render(label, True, white)
         screen.blit(text, text.get_rect(center=button.center))
 
-    hint = font.render("1-4: join  |  C: public  |  P: private  |  E: code", True, grey)
+    hint = font.render("Click or 1-5: join  |  C: create  |  Esc: back", True, grey)
     screen.blit(hint, hint.get_rect(center=(center_x, screen.get_height() - 30)))
 
 
-def desenhar_codigo_sala(
+def desenhar_formulario(
     screen: pygame.Surface,
     font: pygame.font.Font,
-    code: str,
-    length: int,
+    title: str,
+    fields: list[tuple[str, str, pygame.Rect, bool]],
     error_message: str | None,
-    join_button: pygame.Rect,
-    back_button: pygame.Rect,
+    confirm: tuple[pygame.Rect, str],
+    back: tuple[pygame.Rect, str],
+    hint_text: str,
 ) -> None:
+    """Ecrã com caixas de texto (criar sala, código de uma sala privada)."""
     limpar_ecra(screen)
     center_x = screen.get_width() // 2
     white = (240, 243, 250)
     grey = (150, 155, 175)
     mouse = pygame.mouse.get_pos()
 
-    title = font.render("Enter room code", True, white)
-    screen.blit(title, title.get_rect(center=(center_x, 120)))
+    heading = font.render(title, True, white)
+    screen.blit(heading, heading.get_rect(center=(center_x, 100)))
 
-    # Uma caixa por carácter; a próxima a preencher fica destacada.
-    box_size, gap = 64, 14
-    left = center_x - (length * box_size + (length - 1) * gap) // 2
-    for i in range(length):
-        box = pygame.Rect(left + i * (box_size + gap), 190, box_size, box_size)
-        border = (83, 210, 153) if i == len(code) else (60, 75, 100)
-        pygame.draw.rect(screen, (32, 38, 58), box, border_radius=8)
-        pygame.draw.rect(screen, border, box, 3, border_radius=8)
-        if i < len(code):
-            char = font.render(code[i], True, white)
-            screen.blit(char, char.get_rect(center=box.center))
+    # Cada campo: etiqueta por cima e caixa; o campo ativo tem borda verde e cursor.
+    for label, text, rect, focused in fields:
+        caption = font.render(label, True, grey)
+        screen.blit(caption, caption.get_rect(midbottom=(rect.centerx, rect.top - 6)))
+        border = (83, 210, 153) if focused else (60, 75, 100)
+        pygame.draw.rect(screen, (32, 38, 58), rect, border_radius=8)
+        pygame.draw.rect(screen, border, rect, 3, border_radius=8)
+        value = font.render(text + ("|" if focused else ""), True, white)
+        screen.blit(value, value.get_rect(midleft=(rect.left + 14, rect.centery)))
 
+    confirm_button = confirm[0]
     if error_message:
         error = font.render(error_message, True, (255, 130, 130))
-        screen.blit(error, error.get_rect(center=(center_x, 300)))
+        screen.blit(error, error.get_rect(center=(center_x, confirm_button.top - 30)))
 
-    for button, label in ((join_button, "Join"), (back_button, "Back")):
+    for button, label in (confirm, back):
         color = (83, 210, 153) if button.collidepoint(mouse) else (60, 75, 100)
         pygame.draw.rect(screen, color, button, border_radius=10)
-        text = font.render(label, True, white)
-        screen.blit(text, text.get_rect(center=button.center))
+        text_surface = font.render(label, True, white)
+        screen.blit(text_surface, text_surface.get_rect(center=button.center))
 
-    hint = font.render("Type the code  |  Enter: join  |  Esc: back", True, grey)
+    hint = font.render(hint_text, True, grey)
     screen.blit(hint, hint.get_rect(center=(center_x, screen.get_height() - 30)))
 
 
