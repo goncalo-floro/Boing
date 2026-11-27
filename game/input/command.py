@@ -153,29 +153,54 @@ class StartOnlineGame(Command):
 
 
 class CreateRoom(Command):
-    def __init__(self, receiver):
+    def __init__(self, receiver, public):
         self.receiver = receiver
+        self.public = public
 
     def execute(self, dt):
         from game.rede import new_room_code
 
-        JoinRoom(self.receiver, new_room_code()).execute(dt)
+        JoinRoom(self.receiver, new_room_code(), self.public).execute(dt)
 
 
 class JoinRoom(Command):
     # Ao contrário dos outros, este comando leva um parâmetro (a sala), por
     # isso é criado no momento do clique em vez de ficar no InputHandler.
-    def __init__(self, receiver, code):
+    def __init__(self, receiver, code, public=False):
         self.receiver = receiver
         self.code = code
+        self.public = public
 
     def execute(self, dt):
         from game.menus.online_mode import OnlineModeState
 
         if self.receiver.rede is None:
             raise RuntimeError("No network connection is available.")
-        self.receiver.rede.join_room(self.code)
+        self.receiver.rede.join_room(self.code, self.public)
         self.receiver.change_state(OnlineModeState(self.receiver))
+
+
+class EnterRoomCode(Command):
+    def __init__(self, receiver):
+        self.receiver = receiver
+
+    def execute(self, dt):
+        from game.menus.room_code import RoomCodeState
+
+        self.receiver.change_state(RoomCodeState(self.receiver))
+
+
+class BackToRoomList(Command):
+    def __init__(self, receiver):
+        self.receiver = receiver
+
+    def execute(self, dt):
+        from game.menus.room_list import RoomListState
+
+        if self.receiver.rede is None:
+            raise RuntimeError("No network connection is available.")
+        self.receiver.rede.leave_room()
+        self.receiver.change_state(RoomListState(self.receiver))
 
 
 class EnterOnlineGame(Command):

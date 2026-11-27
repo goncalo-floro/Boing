@@ -40,9 +40,17 @@ class Rede:
     def room_list(self) -> list[Sala]:
         return self.salas.as_list()
 
-    def join_room(self, code: str) -> None:
+    def find_room(self, code: str) -> Sala | None:
+        return self.salas.find(code)
+
+    def join_room(self, code: str, public: bool = False) -> None:
         self.leave_room()
         self.room = code
+        self.partida.reset(public)
+
+    @property
+    def room_is_public(self) -> bool:
+        return self.partida.public
 
     def leave_room(self) -> None:
         if self.room is not None:
