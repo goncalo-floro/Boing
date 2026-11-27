@@ -316,6 +316,7 @@ def desenhar_lobby_online(
     room_name: str,
     room_code: str,
     private: bool,
+    map_name: str,
     can_start: bool = True,
 ) -> None:
     limpar_ecra(screen)
@@ -329,7 +330,9 @@ def desenhar_lobby_online(
     else:
         visibility = "Public room"
     subtitle = font.render(visibility, True, (150, 155, 175))
-    screen.blit(subtitle, subtitle.get_rect(center=(center_x, 140)))
+    screen.blit(subtitle, subtitle.get_rect(center=(center_x, 135)))
+    map_text = font.render(f"Map: {map_name}", True, (150, 155, 175))
+    screen.blit(map_text, map_text.get_rect(center=(center_x, 160)))
 
     if full:
         status = "Lobby is full or a game is already running"
@@ -338,7 +341,7 @@ def desenhar_lobby_online(
     else:
         status = f"Players connected: {len(players)}/{len(PLAYER_COLORS)}"
     status_text = font.render(status, True, white)
-    screen.blit(status_text, status_text.get_rect(center=(center_x, 190)))
+    screen.blit(status_text, status_text.get_rect(center=(center_x, 200)))
 
     for i, pid in enumerate(players):
         pos = (round(center_x + (i - (len(players) - 1) / 2) * 70), 260)
@@ -384,9 +387,10 @@ def desenhar_lobby_online(
 def desenhar_lista_salas(
     screen: pygame.Surface,
     font: pygame.font.Font,
-    rooms: list[tuple["Sala", pygame.Rect, bool]],
+    rooms: list[tuple["Sala", pygame.Rect, bool, bool]],
     buttons: list[tuple[pygame.Rect, str]],
 ) -> None:
+    """Cada sala: (sala, caixa, se dá para entrar, se temos o mapa dela)."""
     limpar_ecra(screen)
     center_x = screen.get_width() // 2
     white = (240, 243, 250)
@@ -400,7 +404,7 @@ def desenhar_lista_salas(
         empty = font.render("No public rooms yet. Create one!", True, grey)
         screen.blit(empty, empty.get_rect(center=(center_x, 200)))
 
-    for number, (sala, rect, joinable) in enumerate(rooms, start=1):
+    for number, (sala, rect, joinable, has_map) in enumerate(rooms, start=1):
         if not joinable:
             color = (50, 55, 70)
         elif rect.collidepoint(mouse):
@@ -418,7 +422,14 @@ def desenhar_lista_salas(
         if sala.private:
             status = f"private  {status}"
         info = font.render(status, True, text_color)
-        screen.blit(info, info.get_rect(midright=(rect.right - 18, rect.centery)))
+        info_rect = screen.blit(info, info.get_rect(midright=(rect.right - 18, rect.centery)))
+        # O mapa: a vermelho quando não o temos (ou é diferente) e não se pode entrar.
+        map_label = (sala.map_name or "?")[:12]
+        if has_map:
+            map_text = font.render(map_label, True, grey)
+        else:
+            map_text = font.render(f"no map: {map_label}", True, (255, 130, 130))
+        screen.blit(map_text, map_text.get_rect(midright=(info_rect.left - 16, rect.centery)))
 
     for button, label in buttons:
         color = (83, 210, 153) if button.collidepoint(mouse) else (60, 75, 100)
@@ -457,7 +468,7 @@ def desenhar_formulario(
         border = (83, 210, 153) if focused else (60, 75, 100)
         pygame.draw.rect(screen, (32, 38, 58), rect, border_radius=8)
         pygame.draw.rect(screen, border, rect, 3, border_radius=8)
-        value = font.render(text + ("|" if focused else ""), True, white)
+        value = font.render(text, True, white)
         screen.blit(value, value.get_rect(midleft=(rect.left + 14, rect.centery)))
 
     confirm_button = confirm[0]

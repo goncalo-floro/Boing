@@ -44,16 +44,27 @@ class Rede:
     def find_room(self, room_id: str) -> Sala | None:
         return self.salas.find(room_id)
 
-    def join_room(self, room_id: str, name: str = "", code: str = "") -> None:
-        """Entra numa sala; com código, a sala é (ou fica) privada."""
+    def join_room(
+        self, room_id: str, name: str, code: str, map_name: str, map_signature: str
+    ) -> None:
+        """Entra numa sala; com código, a sala é (ou fica) privada.
+
+        O mapa (nome + hash) vai no "hello", para que só entre quem o tem igual.
+        """
         self.leave_room()
         self.room = room_id
         self.room_code = code
-        self.partida.reset(lock_for(room_id, code), clean_room_name(name))
+        self.partida.reset(
+            lock_for(room_id, code), clean_room_name(name), map_name, map_signature
+        )
 
     @property
     def room_name(self) -> str:
         return self.partida.room_name
+
+    @property
+    def room_map_name(self) -> str:
+        return self.partida.map_name
 
     @property
     def room_is_private(self) -> bool:

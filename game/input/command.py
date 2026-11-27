@@ -164,34 +164,39 @@ class CreateRoom(Command):
 
 
 class JoinRoom(Command):
-    # Ao contrário dos outros, este comando leva parâmetros (a sala e o
-    # código), por isso é criado no momento do clique em vez de ficar no
-    # InputHandler.
-    def __init__(self, receiver, room_id, name="", code=""):
+    # Ao contrário dos outros, este comando leva parâmetros (a sala, o
+    # código e o mapa local), por isso é criado no momento do clique em vez
+    # de ficar no InputHandler.
+    def __init__(self, receiver, room_id, name, code, mapa):
         self.receiver = receiver
         self.room_id = room_id
         self.name = name
         self.code = code
+        self.mapa = mapa  # MapaDisponivel: o nosso ficheiro do mapa da sala
 
     def execute(self, dt):
         from game.menus.online_mode import OnlineModeState
 
         if self.receiver.rede is None:
             raise RuntimeError("No network connection is available.")
-        self.receiver.rede.join_room(self.room_id, self.name, self.code)
+        self.receiver.rede.join_room(
+            self.room_id, self.name, self.code, self.mapa.name, self.mapa.signature
+        )
+        self.receiver.map_path = self.mapa.path
         self.receiver.change_state(OnlineModeState(self.receiver))
 
 
 class AskRoomCode(Command):
     # Sala privada: antes de entrar pede-se o código.
-    def __init__(self, receiver, sala):
+    def __init__(self, receiver, sala, mapa):
         self.receiver = receiver
         self.sala = sala
+        self.mapa = mapa
 
     def execute(self, dt):
         from game.menus.room_code import RoomCodeState
 
-        self.receiver.change_state(RoomCodeState(self.receiver, self.sala))
+        self.receiver.change_state(RoomCodeState(self.receiver, self.sala, self.mapa))
 
 
 class BackToRoomList(Command):

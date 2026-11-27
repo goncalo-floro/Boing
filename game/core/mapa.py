@@ -1,4 +1,5 @@
 import csv
+import hashlib
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -20,7 +21,8 @@ BOUNCY_PLATFORM_CODE = 19
 MOVING_PLATFORM_CODE = 20
 INVERTED_PLATFORM_CODE = 21
 MAX_CODE = INVERTED_PLATFORM_CODE
-DEFAULT_MAP_PATH = Path(__file__).resolve().parents[2] / "maps" / "default.csv"
+MAPS_DIR = Path(__file__).resolve().parents[2] / "maps"
+DEFAULT_MAP_PATH = MAPS_DIR / "default.csv"
 
 
 @dataclass(frozen=True)
@@ -31,6 +33,50 @@ class DadosMapa:
     @property
     def modo(self) -> str:
         return "competition" if "competition" in self.descricao.casefold() else "coop"
+
+    @property
+    def assinatura(self) -> str:
+        """Hash do conteúdo: dois jogos só jogam juntos se o mapa for igual.
+
+        Calcula-se sobre os dados já lidos (e não sobre os bytes do ficheiro)
+        para que finais de linha diferentes (Windows/Linux) não contem.
+        """
+        linhas = [self.descricao, *(",".join(map(str, linha)) for linha in self.celulas)]
+        return hashlib.sha256("\n".join(linhas).encode()).hexdigest()[:8]
+
+
+@dataclass(frozen=True)
+class MapaDisponivel:
+    """Um mapa da pasta maps/ que pode ser escolhido para uma sala online."""
+
+    name: str  # nome do ficheiro sem extensão: é o que se anuncia na rede
+    path: Path
+    signature: str
+
+
+def mapas_disponiveis() -> list[MapaDisponivel]:
+    """Mapas válidos da pasta maps/, por ordem alfabética (default primeiro)."""
+    mapas = []
+    for path in sorted(MAPS_DIR.glob("*.csv")):
+        # "," e ":" separam os campos das mensagens da rede.
+        if "," in path.stem or ":" in path.stem:
+            continue
+        try:
+            dados = carregar_dados_mapa(path)
+        except (OSError, ValueError):
+            continue  # mapa estragado: não se oferece
+        mapas.append(MapaDisponivel(path.stem, path, dados.assinatura))
+    mapas.sort(key=lambda mapa: mapa.path != DEFAULT_MAP_PATH)
+    return mapas
+
+
+def encontrar_mapa(
+    mapas: Sequence[MapaDisponivel], name: str, signature: str
+) -> MapaDisponivel | None:
+    """O mapa local com este nome e conteúdo, ou None se não o tivermos."""
+    return next(
+        (m for m in mapas if m.name == name and m.signature == signature), None
+    )
 
 
 def carregar_dados_mapa(caminho: str | Path) -> DadosMapa:

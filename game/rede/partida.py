@@ -40,12 +40,16 @@ class Partida:
         self._last_keepalive = 0.0
         self.reset()
 
-    def reset(self, lock: str = "", name: str = "") -> None:
+    def reset(
+        self, lock: str = "", name: str = "", map_name: str = "", map_signature: str = ""
+    ) -> None:
         """Volta ao estado de quem acabou de entrar numa sala."""
         # Anunciados no "hello" para a lista de salas: o cadeado (hash do
-        # código, "" se a sala for pública) e o nome.
+        # código, "" se a sala for pública), o nome e o mapa (nome + hash).
         self.lock = lock
         self.room_name = name
+        self.map_name = map_name
+        self.map_signature = map_signature
         self.player_id: int | None = None
         self.full = False
         self.lobby_players: list[int] = []
@@ -110,7 +114,9 @@ class Partida:
             return
         self._last_keepalive = now
         if self.fase is Fase.LOBBY:
-            self._send("hello", self.lock, self.room_name)
+            self._send(
+                "hello", self.lock, self.room_name, self.map_name, self.map_signature
+            )
         elif self.fase is Fase.FIM:
             # Continuar a mandar o tempo garante que quem ainda joga o recebe.
             self._send("fin", f"{self.finish_times[self.token]:.2f}")

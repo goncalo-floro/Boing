@@ -1,5 +1,6 @@
 import pygame
 
+from game.core.mapa import MapaDisponivel
 from game.input.command import BackToRoomList, JoinRoom
 from game.input.input_handler import InputHandler
 from game.menus.campo_texto import CampoTexto, field_rects
@@ -12,9 +13,10 @@ from game.rendering.desenho import desenhar_formulario
 class RoomCodeState(Estado):
     """Pede o código de uma sala privada antes de entrar."""
 
-    def __init__(self, engine, sala: Sala) -> None:
+    def __init__(self, engine, sala: Sala, mapa: MapaDisponivel) -> None:
         super().__init__(engine)
         self.sala = sala
+        self.mapa = mapa  # o nosso ficheiro do mapa da sala
         self.code = CampoTexto("Code", ROOM_CODE_LENGTH, room_code_accepts, upper=True)
         self.field_rect = field_rects(engine.screen, 1)[0]
         self.error_message: str | None = None
@@ -50,7 +52,7 @@ class RoomCodeState(Estado):
             engine.screen,
             engine.font,
             f"{self.sala.title} #{self.sala.room_id} is private",
-            [(self.code.label, self.code.text, self.field_rect, True)],
+            [(self.code.label, self.code.display(True), self.field_rect, True)],
             self.error_message,
             (engine.form_confirm_button, "Join"),
             (engine.form_back_button, "Back"),
@@ -67,7 +69,9 @@ class RoomCodeState(Estado):
             self.error_message = "The room no longer exists"
         elif not can_join(sala):
             self.error_message = "The room is full or already playing"
+        elif sala.map_signature != self.mapa.signature:
+            self.error_message = "The room's map changed"
         elif not sala.accepts_code(self.code.text):
             self.error_message = "Wrong code"
         else:
-            JoinRoom(engine, sala.room_id, sala.name, self.code.text).execute(dt)
+            JoinRoom(engine, sala.room_id, sala.name, self.code.text, self.mapa).execute(dt)

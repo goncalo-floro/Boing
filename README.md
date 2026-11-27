@@ -13,8 +13,8 @@ python -m pip install -r requirements.txt
 python main.py
 ```
 
-Ao arrancar, escolhe **Modo online** para jogar no mapa predefinido com outros
-jogadores da mesma rede, ou **Modo local** para selecionar um ficheiro CSV do
+Ao arrancar, escolhe **Modo online** para jogar com outros jogadores da mesma
+rede, num dos mapas da pasta `maps/`, ou **Modo local** para selecionar um ficheiro CSV do
 computador e abrir esse nível sozinho. Depois do nível local, o ecrã de
 resultado permite tentar novamente ou voltar ao lobby. No scoreboard online,
 podes escolher jogar novamente ou voltar ao lobby principal. No lobby de uma
@@ -41,8 +41,12 @@ vários jogos no mesmo computador para testar.
 Ao escolher **Modo online** aparece a lista das salas que existem na rede.
 Cada sala tem até 4 jogadores e joga-se independentemente das outras.
 
-- **Create room** (`C`): pede o nome da sala e um código opcional. Sem código
-  a sala é **pública**; com código é **privada**.
+- **Create room** (`C`): pede o nome da sala, o **mapa** (setas
+  esquerda/direita ou clique, entre os `.csv` válidos da pasta `maps/`) e um
+  código opcional. Sem código a sala é **pública**; com código é **privada**.
+- Todos os jogadores da sala têm de ter o mapa na sua pasta `maps/`, com o
+  mesmo nome e o mesmo conteúdo (a sala anuncia o nome e um hash do mapa).
+  Salas cujo mapa não tens aparecem a cinzento com `no map: <nome>`.
 - Para entrar, clica na sala ou carrega `1`-`5`. Numa sala pública entra-se
   logo; numa privada (marcada com `private`) é pedido o código.
 - Ao lado do nome aparece o id da sala (ex.: `#K7QF`), que distingue salas com

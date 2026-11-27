@@ -1,8 +1,9 @@
 import pygame
 
+from game.core.mapa import mapas_disponiveis
 from game.input.command import BackToRoomList, JoinRoom
 from game.input.input_handler import InputHandler
-from game.menus.campo_texto import CampoTexto, field_rects
+from game.menus.campo_texto import CampoTexto, Seletor, field_rects
 from game.menus.estado import Estado
 from game.rede import (
     ROOM_CODE_LENGTH,
@@ -15,20 +16,23 @@ from game.rendering.desenho import desenhar_formulario
 
 
 class CreateRoomState(Estado):
-    """Formulário para criar uma sala: nome e código opcional.
+    """Formulário para criar uma sala: nome, mapa e código opcional.
 
     Sem código a sala é pública; com código é privada e quem quiser entrar
-    tem de o escrever.
+    tem de o escrever. O mapa sai da pasta maps/: só entra na sala quem
+    tiver lá o mesmo ficheiro.
     """
 
     def __init__(self, engine) -> None:
         super().__init__(engine)
+        self.maps = mapas_disponiveis()
         self.name = CampoTexto("Room name", ROOM_NAME_LENGTH, room_name_accepts)
+        self.map = Seletor("Map (left/right to change)", [m.name for m in self.maps])
         self.code = CampoTexto(
             "Code (optional, makes it private)", ROOM_CODE_LENGTH, room_code_accepts,
             upper=True,
         )
-        self.fields = [self.name, self.code]
+        self.fields = [self.name, self.map, self.code]
         self.field_rects = field_rects(engine.screen, len(self.fields))
         self.focus = 0
         self.error_message: str | None = None
@@ -62,6 +66,7 @@ class CreateRoomState(Estado):
                     for index, rect in enumerate(self.field_rects):
                         if rect.collidepoint(event.pos):
                             self.focus = index
+                            self.fields[index].click()
             if engine.state is not self:
                 return
 
@@ -73,7 +78,7 @@ class CreateRoomState(Estado):
             engine.font,
             f"Create room ({kind})",
             [
-                (field.label, field.text, rect, index == self.focus)
+                (field.label, field.display(index == self.focus), rect, index == self.focus)
                 for index, (field, rect) in enumerate(zip(self.fields, self.field_rects))
             ],
             self.error_message,
@@ -91,7 +96,11 @@ class CreateRoomState(Estado):
             self.error_message = "Give the room a name"
             self.focus = 0
             return
+        if not self.maps:
+            self.error_message = "No valid maps in the maps folder"
+            return
         room_id = new_room_id()
         while engine.rede.find_room(room_id) is not None:
             room_id = new_room_id()
-        JoinRoom(engine, room_id, name, self.code.text).execute(dt)
+        mapa = self.maps[self.map.index]
+        JoinRoom(engine, room_id, name, self.code.text, mapa).execute(dt)

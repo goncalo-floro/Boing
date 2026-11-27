@@ -3,8 +3,8 @@ from collections.abc import Callable
 import pygame
 
 
-FIELD_TOP = 185
-FIELD_GAP = 100
+FIELD_TOP = 165
+FIELD_GAP = 88
 FIELD_WIDTH = 380
 FIELD_HEIGHT = 50
 
@@ -52,3 +52,43 @@ class CampoTexto:
             return False
         self.text += char
         return True
+
+    def click(self) -> None:
+        pass  # clicar só dá o foco à caixa
+
+    def display(self, focused: bool) -> str:
+        return self.text + ("|" if focused else "")
+
+
+class Seletor:
+    """Campo de formulário que escolhe uma opção de uma lista (setas ou clique).
+
+    Tem a mesma interface que CampoTexto (handle_key, click, display), por
+    isso o formulário trata os dois da mesma maneira.
+    """
+
+    def __init__(self, label: str, options: list[str]) -> None:
+        self.label = label
+        self.options = options
+        self.index = 0
+
+    @property
+    def text(self) -> str:
+        return self.options[self.index] if self.options else ""
+
+    def handle_key(self, event: pygame.event.Event) -> bool:
+        """Esquerda/direita mudam a opção; devolve True se mudou."""
+        if not self.options or event.key not in (pygame.K_LEFT, pygame.K_RIGHT):
+            return False
+        step = -1 if event.key == pygame.K_LEFT else 1
+        self.index = (self.index + step) % len(self.options)
+        return True
+
+    def click(self) -> None:
+        if self.options:
+            self.index = (self.index + 1) % len(self.options)
+
+    def display(self, focused: bool) -> str:
+        if not self.options:
+            return "(no maps)"
+        return f"<  {self.text}  >"

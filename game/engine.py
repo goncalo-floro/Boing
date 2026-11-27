@@ -77,11 +77,11 @@ class EnginePygame:
         self.create_room_button.center = (WORLD_WIDTH // 2 - 120, 490)
         self.room_list_back_button = pygame.Rect(0, 0, 220, 56)
         self.room_list_back_button.center = (WORLD_WIDTH // 2 + 120, 490)
-        # Botões dos formulários (criar sala e entrar por código).
+        # Botões dos formulários (criar sala e entrar por código), abaixo dos campos.
         self.form_confirm_button = pygame.Rect(0, 0, 200, 56)
-        self.form_confirm_button.center = (WORLD_WIDTH // 2 - 110, 440)
+        self.form_confirm_button.center = (WORLD_WIDTH // 2 - 110, 475)
         self.form_back_button = pygame.Rect(0, 0, 200, 56)
-        self.form_back_button.center = (WORLD_WIDTH // 2 + 110, 440)
+        self.form_back_button.center = (WORLD_WIDTH // 2 + 110, 475)
         self.retry_button = pygame.Rect(0, 0, 220, 56)
         self.retry_button.center = (WORLD_WIDTH // 2 - 120, 400)
         self.back_button = pygame.Rect(0, 0, 220, 56)

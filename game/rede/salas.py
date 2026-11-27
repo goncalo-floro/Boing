@@ -53,6 +53,8 @@ class Sala:
     players: int
     playing: bool
     lock: str  # "" se for pública
+    map_name: str
+    map_signature: str  # hash do conteúdo do mapa (ver DadosMapa.assinatura)
 
     @property
     def private(self) -> bool:
@@ -74,6 +76,8 @@ class _Presenca:
     kind: str  # tipo da última mensagem
     lock: str = ""
     name: str = ""
+    map_name: str = ""
+    map_signature: str = ""
 
 
 class ListaSalas:
@@ -92,10 +96,13 @@ class ListaSalas:
         presenca.seen = now
         presenca.kind = msg.kind
         if msg.kind == "hello":
-            # Só o "hello" traz o cadeado e o nome; durante o jogo fica o
-            # que se ouviu por último.
-            presenca.lock = msg.fields[0] if msg.fields else ""
-            presenca.name = clean_room_name(msg.fields[1]) if len(msg.fields) > 1 else ""
+            # Só o "hello" traz o cadeado, o nome e o mapa; durante o jogo
+            # fica o que se ouviu por último.
+            lock, name, map_name, map_signature = (*msg.fields, "", "", "", "")[:4]
+            presenca.lock = lock
+            presenca.name = clean_room_name(name)
+            presenca.map_name = map_name
+            presenca.map_signature = map_signature
 
     def forget_silent(self, now: float) -> None:
         for room_id, tokens in list(self._rooms.items()):
@@ -116,6 +123,10 @@ class ListaSalas:
             # Quem está no lobby manda "hello"; qualquer outra coisa é jogo.
             any(p.kind != "hello" for p in presencas),
             next((p.lock for p in presencas if p.lock), ""),
+            *next(
+                ((p.map_name, p.map_signature) for p in presencas if p.map_name),
+                ("", ""),
+            ),
         )
 
     def as_list(self) -> list[Sala]:
