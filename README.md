@@ -50,6 +50,22 @@ Cada sala tem até 4 jogadores e joga-se independentemente das outras.
 - O código nunca é enviado pela rede, só um hash dele. Como não há servidor,
   isto evita que o código ande à vista, mas não é segurança a sério.
 
+## Dev tools
+
+No **Modo local**, durante a partida, carrega em `Ctrl` + `Shift` + `G` para mostrar ou esconder
+as ferramentas de desenvolvimento:
+
+- **Caixas de colisão** das plataformas: contorno verde, com a aresta que
+  colide a amarelo (a de cima nas normais, a de baixo na inversa). O laser
+  aparece a vermelho e as plataformas de outros jogadores, que a tua bola
+  ignora, a cinzento;
+- **Plataformas móveis**: o caminho e a área percorrida no frame, a azul;
+- **Bola**: o círculo de colisão a magenta e a velocidade vertical a laranja;
+- **Painel de informação**: FPS e tempo de frame, posição e velocidade da
+  bola, estado da bola e da partida, câmara e plataformas ativas/partidas.
+
+No modo online as dev tools estão desativadas.
+
 ## Criar ou editar mapas
 
 O mapa predefinido está em [`maps/default.csv`](maps/default.csv). A primeira

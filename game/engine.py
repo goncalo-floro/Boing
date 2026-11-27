@@ -14,12 +14,14 @@ from game.menus.jogo import PlayingState
 from game.menus.lobby import LobbyState
 from game.menus.room_list import RoomListState
 from game.rede import Rede
+from game.rendering.debug import desenhar_debug
 from game.rendering.desenho import (
     desenhar_bola,
     desenhar_contagem,
     desenhar_fantasma,
     desenhar_interface,
     desenhar_plataforma,
+    desenhar_seta_vitoria,
     limpar_ecra,
 )
 
@@ -53,6 +55,9 @@ class EnginePygame:
         self.clock = pygame.time.Clock()
         self.font = pygame.font.Font(None, 32)
         self.big_font = pygame.font.Font(None, 110)
+        self.debug_font = pygame.font.Font(None, 22)
+        self.debug = False
+        self.frame_ms = 0.0
         controller.init()
         self.controllers: list[controller.Controller] = []
         self._controller_dive_held: set[int] = set()
@@ -144,7 +149,8 @@ class EnginePygame:
 
     def run(self) -> None:
         while self.running:
-            dt = min(self.clock.tick(FPS) / 1000, 0.033)
+            self.frame_ms = self.clock.tick(FPS)
+            dt = min(self.frame_ms / 1000, 0.033)
             if self.rede is not None:
                 self.rede.update()
             self.state.update(dt)
@@ -170,6 +176,13 @@ class EnginePygame:
             elif event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
                     self.input_handler.execute("pause", dt)
+                elif (
+                    not self.online
+                    and event.key == pygame.K_g
+                    and event.mod & pygame.KMOD_CTRL
+                    and event.mod & pygame.KMOD_SHIFT
+                ):
+                    self.debug = not self.debug
                 elif event.key == pygame.K_r:
                     self.input_handler.execute("restart", dt)
                 elif event.key in PLAYER_DIVE_KEYS and self.jogo.running:
@@ -251,6 +264,13 @@ class EnginePygame:
                 self.jogo.camera_y,
                 self.jogo.camera_x,
             )
+        desenhar_seta_vitoria(
+            self.screen,
+            self.jogo.platforms,
+            self.jogo.ball,
+            self.jogo.camera_y,
+            self.jogo.camera_x,
+        )
         desenhar_interface(
             self.screen,
             tempo,
@@ -262,3 +282,11 @@ class EnginePygame:
         match_text = self.jogo.estado.hud_text()
         if show_countdown and match_text is not None:
             desenhar_contagem(self.screen, self.big_font, match_text)
+        if self.debug and not self.online:
+            desenhar_debug(
+                self.screen,
+                self.debug_font,
+                self.jogo,
+                self.clock.get_fps(),
+                self.frame_ms,
+            )

@@ -81,4 +81,5 @@ class OnlineModeState(Estado):
             engine.rede.room_name,
             engine.rede.room_code,
             engine.rede.room_is_private,
+            engine.rede.can_start,
         )

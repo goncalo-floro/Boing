@@ -1,5 +1,6 @@
 import pygame
 
+from game.core.moedas import carregar_moedas
 from game.input.command import SelectLocalMap, SelectOnlineMode
 from game.input.input_handler import InputHandler
 from game.menus.estado import Estado
@@ -10,6 +11,7 @@ class LobbyState(Estado):
     def __init__(self, engine) -> None:
         super().__init__(engine)
         self.error_message: str | None = None
+        self.coins = carregar_moedas()
         engine.input_handler = InputHandler(
             [],
             engine,
@@ -51,4 +53,5 @@ class LobbyState(Estado):
             self.engine.online_button,
             self.engine.local_button,
             self.error_message,
+            self.coins,
         )

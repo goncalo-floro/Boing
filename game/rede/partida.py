@@ -5,6 +5,7 @@ from enum import Enum, auto
 from game.rede.mensagem import Mensagem
 
 
+MIN_PLAYERS = 2
 MAX_PLAYERS = 4
 KEEPALIVE_INTERVAL = 0.5
 TIMEOUT = 5.0  # segundos sem mensagens até um jogador ser esquecido
@@ -57,6 +58,14 @@ class Partida:
     def started(self) -> bool:
         return self.fase is not Fase.LOBBY
 
+    @property
+    def can_start(self) -> bool:
+        return (
+            self.fase is Fase.LOBBY
+            and self.player_id is not None
+            and MIN_PLAYERS <= len(self.lobby_players) <= MAX_PLAYERS
+        )
+
     def update(self, now: float) -> None:
         self._forget_silent_peers(now)
         if self.fase is Fase.LOBBY:
@@ -76,7 +85,7 @@ class Partida:
             pass  # mensagem mal formada: ignora-se
 
     def start(self) -> None:
-        if self.fase is not Fase.LOBBY or self.player_id is None:
+        if not self.can_start:
             return
         players = self._lobby_tokens()[:MAX_PLAYERS]
         self._send("start", *players)

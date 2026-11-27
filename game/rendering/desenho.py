@@ -1,3 +1,5 @@
+import math
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pygame
@@ -16,6 +18,25 @@ if TYPE_CHECKING:
 
 
 BACKGROUND = (22, 27, 43)
+
+SPRITES_DIR = Path(__file__).resolve().parents[2] / "sprites" / "final"
+_sprites: dict[str, pygame.Surface] = {}
+_sprites_escalados: dict[tuple[str, tuple[int, int]], pygame.Surface] = {}
+
+
+def _sprite_plataforma(nome: str, tamanho: tuple[int, int]) -> pygame.Surface:
+    """Carrega (uma vez) o sprite e devolve-o escalado ao tamanho da plataforma."""
+    chave = (nome, tamanho)
+    escalado = _sprites_escalados.get(chave)
+    if escalado is None:
+        original = _sprites.get(nome)
+        if original is None:
+            original = pygame.image.load(SPRITES_DIR / f"{nome}.png").convert_alpha()
+            _sprites[nome] = original
+        # scale (sem suavizar) para manter o aspeto pixel art.
+        escalado = pygame.transform.scale(original, tamanho)
+        _sprites_escalados[chave] = escalado
+    return escalado
 
 
 def limpar_ecra(screen: pygame.Surface) -> None:
@@ -38,23 +59,91 @@ def desenhar_plataforma(
         platform.height,
     )
     if isinstance(platform, Laser):
-        color = (255, 65, 75)
+        sprite = "laser"
     elif isinstance(platform, PlataformaVitoria):
-        color = (255, 205, 70)
+        sprite = "victory"
     elif isinstance(platform, PlataformaSaltitante):
-        color = (190, 120, 255)
+        sprite = "jumper"
     elif isinstance(platform, PlataformaInversa):
-        color = (255, 155, 90)
+        sprite = "inverse"
     elif isinstance(platform, PlataformaMovivel):
-        color = (80, 210, 220)
+        sprite = "moving"
     elif platform.shared:
-        color = (190, 195, 210)
+        # Partilhadas (inclui a inicial) nunca se partem.
+        sprite = "unbreakable"
     elif platform.player_mask & 1:
-        color = PLAYER_COLORS[0]
+        sprite = "default"
     else:
         return
 
-    pygame.draw.rect(screen, color, platform_rect, border_radius=7)
+    screen.blit(_sprite_plataforma(sprite, platform_rect.size), platform_rect)
+
+
+VICTORY_ARROW_MARGIN = 26
+_seta_vitoria: pygame.Surface | None = None
+_setas_rodadas: dict[int, pygame.Surface] = {}
+
+
+def _sprite_seta(angulo: int) -> pygame.Surface:
+    """Seta (a apontar para cima no PNG) recortada e rodada `angulo` graus."""
+    global _seta_vitoria
+    if _seta_vitoria is None:
+        original = pygame.image.load(SPRITES_DIR / "arrow.png").convert_alpha()
+        # O PNG tem margem transparente: fica só com a parte visível.
+        _seta_vitoria = original.subsurface(original.get_bounding_rect()).copy()
+    rodada = _setas_rodadas.get(angulo)
+    if rodada is None:
+        rodada = pygame.transform.rotate(_seta_vitoria, angulo)
+        _setas_rodadas[angulo] = rodada
+    return rodada
+
+
+def desenhar_seta_vitoria(
+    screen: pygame.Surface,
+    platforms: list[Plataforma],
+    ball: Bola,
+    camera_y: float,
+    camera_x: float = 0.0,
+) -> None:
+    """Seta na borda do ecrã a apontar para a plataforma de vitória fora de vista."""
+    vitorias = [p for p in platforms if isinstance(p, PlataformaVitoria)]
+    if not vitorias:
+        return
+    alvo = min(
+        vitorias,
+        key=lambda p: (p.x + p.width / 2 - ball.x) ** 2 + (p.y - ball.y) ** 2,
+    )
+    alvo_rect = pygame.Rect(
+        round(alvo.x - camera_x),
+        round(alvo.y - camera_y),
+        alvo.width,
+        alvo.height,
+    )
+    if screen.get_rect().colliderect(alvo_rect):
+        return
+
+    meio_w = screen.get_width() / 2
+    meio_h = screen.get_height() / 2
+    dx = alvo_rect.centerx - meio_w
+    dy = alvo_rect.centery - meio_h
+    # Avança do centro na direção do alvo até bater na borda (com margem).
+    limites = []
+    if dx:
+        limites.append((meio_w - VICTORY_ARROW_MARGIN) / abs(dx))
+    if dy:
+        limites.append((meio_h - VICTORY_ARROW_MARGIN) / abs(dy))
+    t = min(limites)
+
+    # Pequeno vaivém na direção do alvo para chamar a atenção.
+    distancia = math.hypot(dx, dy)
+    vaivem = 4 * math.sin(pygame.time.get_ticks() / 150)
+    pos_x = meio_w + dx * t + dx / distancia * vaivem
+    pos_y = meio_h + dy * t + dy / distancia * vaivem
+
+    # O sprite aponta para cima; rotate() roda no sentido anti-horário.
+    angulo = round(math.degrees(math.atan2(-dx, -dy)))
+    seta = _sprite_seta(angulo)
+    screen.blit(seta, seta.get_rect(center=(round(pos_x), round(pos_y))))
 
 
 def desenhar_bola(
@@ -227,6 +316,7 @@ def desenhar_lobby_online(
     room_name: str,
     room_code: str,
     private: bool,
+    can_start: bool = True,
 ) -> None:
     limpar_ecra(screen)
     center_x = screen.get_width() / 2
@@ -256,7 +346,7 @@ def desenhar_lobby_online(
         if pid == player_id:
             pygame.draw.circle(screen, white, pos, 24, 2)
 
-    enabled = player_id is not None
+    enabled = can_start
     if not enabled:
         color = (80, 85, 100)
     elif button.collidepoint(pygame.mouse.get_pos()):
@@ -267,8 +357,13 @@ def desenhar_lobby_online(
     label = font.render("START", True, white)
     screen.blit(label, label.get_rect(center=button.center))
 
-    hint = font.render("Click or press Enter to start", True, (150, 155, 175))
-    screen.blit(hint, hint.get_rect(center=(center_x, button.bottom + 28)))
+    hint_text = (
+        "Click or press Enter to start"
+        if enabled
+        else "Waiting for at least 2 players to start..."
+    )
+    hint = font.render(hint_text, True, (150, 155, 175))
+    screen.blit(hint, hint.get_rect(center=(center_x, (button.bottom + back_button.top) / 2)))
 
     back_color = (
         (83, 210, 153)
@@ -380,14 +475,61 @@ def desenhar_formulario(
     screen.blit(hint, hint.get_rect(center=(center_x, screen.get_height() - 30)))
 
 
+COIN_SCALE = 3
+_moeda: pygame.Surface | None = None
+
+
+def _sprite_moeda() -> pygame.Surface:
+    global _moeda
+    if _moeda is None:
+        original = pygame.image.load(SPRITES_DIR / "coin.png").convert_alpha()
+        recorte = original.subsurface(original.get_bounding_rect())
+        _moeda = pygame.transform.scale_by(recorte, COIN_SCALE)
+    return _moeda
+
+
+def desenhar_moedas(
+    screen: pygame.Surface,
+    font: pygame.font.Font,
+    coins: int,
+) -> None:
+    """Moeda no canto superior esquerdo com a quantidade à direita."""
+    moeda = _sprite_moeda()
+    rect = moeda.get_rect(topleft=(16, 16))
+    screen.blit(moeda, rect)
+    texto = font.render(str(coins), True, (255, 220, 90))
+    screen.blit(texto, texto.get_rect(midleft=(rect.right + 10, rect.centery)))
+
+
+def _desenhar_ganho_moedas(
+    screen: pygame.Surface,
+    font: pygame.font.Font,
+    coins: int,
+    center: tuple[float, float],
+) -> None:
+    if not coins:
+        return
+    moeda = _sprite_moeda()
+    texto = font.render(f"+{coins}", True, (255, 220, 90))
+    largura = moeda.get_width() + 8 + texto.get_width()
+    x = round(center[0] - largura / 2)
+    screen.blit(moeda, moeda.get_rect(midleft=(x, center[1])))
+    screen.blit(
+        texto,
+        texto.get_rect(midleft=(x + moeda.get_width() + 8, center[1])),
+    )
+
+
 def desenhar_lobby_principal(
     screen: pygame.Surface,
     font: pygame.font.Font,
     online_button: pygame.Rect,
     local_button: pygame.Rect,
     error_message: str | None,
+    coins: int = 0,
 ) -> None:
     limpar_ecra(screen)
+    desenhar_moedas(screen, font, coins)
     center_x = screen.get_width() // 2
     white = (240, 243, 250)
 
@@ -458,10 +600,14 @@ def desenhar_scoreboard(
     map_mode: str,
     retry_button: pygame.Rect,
     back_button: pygame.Rect,
+    coins_earned: int = 0,
 ) -> None:
     limpar_ecra(screen)
     center_x = screen.get_width() / 2
     white = (240, 243, 250)
+    _desenhar_ganho_moedas(
+        screen, font, coins_earned, (center_x, retry_button.top - 22)
+    )
 
     title_text = "Co-op victory!" if map_mode == "coop" else "Leaderboard"
     title = font.render(title_text, True, white)

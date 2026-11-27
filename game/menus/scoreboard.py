@@ -1,5 +1,10 @@
 import pygame
 
+from game.core.moedas import (
+    adicionar_moedas,
+    recompensa_competicao,
+    recompensa_coop,
+)
 from game.input.command import BackToLobby, RestartOnlineGame, ReturnToOnlineMode
 from game.input.input_handler import InputHandler
 from game.menus.estado import Estado
@@ -9,6 +14,9 @@ from game.rendering.desenho import desenhar_scoreboard
 class ScoreboardState(Estado):
     def __init__(self, engine) -> None:
         super().__init__(engine)
+        self.coins_earned = self._recompensa()
+        if self.coins_earned:
+            adicionar_moedas(self.coins_earned)
         engine.input_handler = InputHandler(
             [],
             engine,
@@ -17,6 +25,20 @@ class ScoreboardState(Estado):
                 "return_online": ReturnToOnlineMode(engine),
                 "back_to_lobby": BackToLobby(engine),
             },
+        )
+
+    def _recompensa(self) -> int:
+        rede = self.engine.rede
+        if rede is None or not rede.results:
+            return 0
+        lugares = [pid for pid, _ in rede.results]  # já vêm ordenados por tempo
+        if rede.player_id not in lugares:
+            return 0
+        if self.engine.jogo.map_mode != "competition":
+            return recompensa_coop(len(lugares))
+        return recompensa_competicao(
+            lugares.index(rede.player_id) + 1,
+            len(lugares),
         )
 
     def update(self, dt: float) -> None:
@@ -59,4 +81,5 @@ class ScoreboardState(Estado):
             engine.jogo.map_mode,
             engine.scoreboard_retry_button,
             engine.scoreboard_back_button,
+            self.coins_earned,
         )

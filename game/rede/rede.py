@@ -91,6 +91,10 @@ class Rede:
         return self.partida.started
 
     @property
+    def can_start(self) -> bool:
+        return self.partida.can_start
+
+    @property
     def player_id(self) -> int | None:
         return self.partida.player_id
 
