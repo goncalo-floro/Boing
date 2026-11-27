@@ -163,6 +163,15 @@ class CreateRoom(Command):
         self.receiver.change_state(CreateRoomState(self.receiver))
 
 
+class RefreshRoomList(Command):
+    # O recetor é o menu da lista de salas: é ele que guarda a lista pedida.
+    def __init__(self, receiver):
+        self.receiver = receiver
+
+    def execute(self, dt):
+        self.receiver.refresh()
+
+
 class JoinRoom(Command):
     # Ao contrário dos outros, este comando leva parâmetros (a sala, o
     # código e o mapa local), por isso é criado no momento do clique em vez

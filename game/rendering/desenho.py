@@ -389,8 +389,12 @@ def desenhar_lista_salas(
     font: pygame.font.Font,
     rooms: list[tuple["Sala", pygame.Rect, bool, bool]],
     buttons: list[tuple[pygame.Rect, str]],
+    age: float,
 ) -> None:
-    """Cada sala: (sala, caixa, se dá para entrar, se temos o mapa dela)."""
+    """Cada sala: (sala, caixa, se dá para entrar, se temos o mapa dela).
+
+    age: segundos desde que a lista foi pedida.
+    """
     limpar_ecra(screen)
     center_x = screen.get_width() // 2
     white = (240, 243, 250)
@@ -399,6 +403,8 @@ def desenhar_lista_salas(
 
     title = font.render("Online Mode - Rooms", True, white)
     screen.blit(title, title.get_rect(center=(center_x, 80)))
+    updated = font.render(f"Updated {int(age)}s ago", True, grey)
+    screen.blit(updated, updated.get_rect(center=(center_x, 110)))
 
     if not rooms:
         empty = font.render("No public rooms yet. Create one!", True, grey)
@@ -437,7 +443,7 @@ def desenhar_lista_salas(
         text = font.render(label, True, white)
         screen.blit(text, text.get_rect(center=button.center))
 
-    hint = font.render("Click or 1-5: join  |  C: create  |  Esc: back", True, grey)
+    hint = font.render("1-5: join  |  C: create  |  R: refresh  |  Esc: back", True, grey)
     screen.blit(hint, hint.get_rect(center=(center_x, screen.get_height() - 30)))
 
 

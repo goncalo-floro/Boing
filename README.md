@@ -47,6 +47,10 @@ Cada sala tem até 4 jogadores e joga-se independentemente das outras.
 - Todos os jogadores da sala têm de ter o mapa na sua pasta `maps/`, com o
   mesmo nome e o mesmo conteúdo (a sala anuncia o nome e um hash do mapa).
   Salas cujo mapa não tens aparecem a cinzento com `no map: <nome>`.
+- A lista não muda a cada frame: é pedida de 3 em 3 segundos (como se fosse a
+  um servidor) ou quando carregas **Refresh** / `R`; o topo mostra há quanto
+  tempo foi atualizada. Ao entrar, o estado atual da sala é confirmado; se já
+  não der para entrar, a lista é atualizada.
 - Para entrar, clica na sala ou carrega `1`-`5`. Numa sala pública entra-se
   logo; numa privada (marcada com `private`) é pedido o código.
 - Ao lado do nome aparece o id da sala (ex.: `#K7QF`), que distingue salas com

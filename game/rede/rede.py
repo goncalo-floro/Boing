@@ -7,6 +7,10 @@ from game.rede.partida import Partida
 from game.rede.salas import ListaSalas, Sala, clean_room_name, lock_for
 
 
+# Intervalo mínimo entre duas respostas novas a um pedido da lista de salas.
+ROOM_LIST_MIN_INTERVAL = 1.0
+
+
 class Rede:
     """Facade da rede: é a única classe que o resto do jogo conhece.
 
@@ -24,6 +28,9 @@ class Rede:
         self.room_code = ""  # código que escrevemos para entrar ("" se pública)
         self.ligacao = Ligacao()
         self.salas = ListaSalas()
+        # Última resposta a request_room_list() e quando foi dada.
+        self._room_list: list[Sala] = []
+        self._room_list_at: float | None = None
         self.partida = Partida(self.token, self._send)
 
     def update(self) -> None:
@@ -38,8 +45,22 @@ class Rede:
         if self.room is not None:  # a escolher sala só se ouve, não se envia
             self.partida.update(now)
 
-    def room_list(self) -> list[Sala]:
-        return self.salas.as_list()
+    def request_room_list(self) -> list[Sala]:
+        """Pede a lista de salas, como quem faz um pedido a um servidor.
+
+        Hoje quem responde é a ListaSalas local (montada a partir dos "hello"
+        da rede); com um servidor, só este método teria de mudar. Tal como um
+        servidor faria, pedidos seguidos (menos de ROOM_LIST_MIN_INTERVAL
+        entre eles) recebem a última resposta em vez de uma nova.
+        """
+        now = time.perf_counter()
+        if (
+            self._room_list_at is None
+            or now - self._room_list_at >= ROOM_LIST_MIN_INTERVAL
+        ):
+            self._room_list = self.salas.as_list()
+            self._room_list_at = now
+        return list(self._room_list)
 
     def find_room(self, room_id: str) -> Sala | None:
         return self.salas.find(room_id)
