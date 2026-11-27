@@ -66,17 +66,28 @@ class Rede:
         return self.salas.find(room_id)
 
     def join_room(
-        self, room_id: str, name: str, code: str, map_name: str, map_signature: str
+        self,
+        room_id: str,
+        name: str,
+        code: str,
+        map_name: str,
+        map_signature: str,
+        as_host: bool = False,
     ) -> None:
         """Entra numa sala; com código, a sala é (ou fica) privada.
 
         O mapa (nome + hash) vai no "hello", para que só entre quem o tem igual.
+        as_host: True para quem cria a sala, que passa a ser o host.
         """
         self.leave_room()
         self.room = room_id
         self.room_code = code
         self.partida.reset(
-            lock_for(room_id, code), clean_room_name(name), map_name, map_signature
+            lock_for(room_id, code),
+            clean_room_name(name),
+            map_name,
+            map_signature,
+            as_host,
         )
 
     @property
@@ -125,6 +136,15 @@ class Rede:
     @property
     def can_start(self) -> bool:
         return self.partida.can_start
+
+    @property
+    def is_host(self) -> bool:
+        return self.partida.is_host
+
+    @property
+    def host_id(self) -> int | None:
+        """Id (cor) do host no lobby; None se ainda não se sabe."""
+        return self.partida.host_id
 
     @property
     def player_id(self) -> int | None:

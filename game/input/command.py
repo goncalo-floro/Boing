@@ -176,12 +176,13 @@ class JoinRoom(Command):
     # Ao contrário dos outros, este comando leva parâmetros (a sala, o
     # código e o mapa local), por isso é criado no momento do clique em vez
     # de ficar no InputHandler.
-    def __init__(self, receiver, room_id, name, code, mapa):
+    def __init__(self, receiver, room_id, name, code, mapa, as_host=False):
         self.receiver = receiver
         self.room_id = room_id
         self.name = name
         self.code = code
         self.mapa = mapa  # MapaDisponivel: o nosso ficheiro do mapa da sala
+        self.as_host = as_host  # True quando somos nós a criar a sala
 
     def execute(self, dt):
         from game.menus.online_mode import OnlineModeState
@@ -189,7 +190,12 @@ class JoinRoom(Command):
         if self.receiver.rede is None:
             raise RuntimeError("No network connection is available.")
         self.receiver.rede.join_room(
-            self.room_id, self.name, self.code, self.mapa.name, self.mapa.signature
+            self.room_id,
+            self.name,
+            self.code,
+            self.mapa.name,
+            self.mapa.signature,
+            self.as_host,
         )
         self.receiver.map_path = self.mapa.path
         self.receiver.change_state(OnlineModeState(self.receiver))

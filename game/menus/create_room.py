@@ -103,4 +103,4 @@ class CreateRoomState(Estado):
         while engine.rede.find_room(room_id) is not None:
             room_id = new_room_id()
         mapa = self.maps[self.map.index]
-        JoinRoom(engine, room_id, name, self.code.text, mapa).execute(dt)
+        JoinRoom(engine, room_id, name, self.code.text, mapa, as_host=True).execute(dt)

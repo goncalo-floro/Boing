@@ -317,6 +317,8 @@ def desenhar_lobby_online(
     room_code: str,
     private: bool,
     map_name: str,
+    host_id: int | None,
+    is_host: bool,
     can_start: bool = True,
 ) -> None:
     limpar_ecra(screen)
@@ -348,6 +350,9 @@ def desenhar_lobby_online(
         pygame.draw.circle(screen, PLAYER_COLORS[pid - 1], pos, 18)
         if pid == player_id:
             pygame.draw.circle(screen, white, pos, 24, 2)
+        if pid == host_id:
+            host_label = font.render("host", True, (150, 155, 175))
+            screen.blit(host_label, host_label.get_rect(center=(pos[0], pos[1] + 40)))
 
     enabled = can_start
     if not enabled:
@@ -360,11 +365,12 @@ def desenhar_lobby_online(
     label = font.render("START", True, white)
     screen.blit(label, label.get_rect(center=button.center))
 
-    hint_text = (
-        "Click or press Enter to start"
-        if enabled
-        else "Waiting for at least 2 players to start..."
-    )
+    if enabled:
+        hint_text = "Click or press Enter to start"
+    elif not is_host:
+        hint_text = "Waiting for the host to start..."
+    else:
+        hint_text = "Waiting for at least 2 players to start..."
     hint = font.render(hint_text, True, (150, 155, 175))
     screen.blit(hint, hint.get_rect(center=(center_x, (button.bottom + back_button.top) / 2)))
 

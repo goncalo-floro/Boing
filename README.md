@@ -29,8 +29,13 @@ vários jogos no mesmo computador para testar.
 
 - Cada jogo gera um identificador aleatório; os ids/cores (1-4) saem da
   ordenação desses identificadores, por isso todos os jogos chegam aos mesmos.
-- Qualquer jogador no lobby pode carregar **START**; quem chegar depois fica a
-  ver "Lobby is full" até essa partida acabar.
+- Só o **host** da sala pode carregar **START** (no lobby aparece `host` por
+  baixo da sua cor; os outros veem "Waiting for the host to start..."). Quem
+  cria a sala é o host. Se o host sair (ou deixar de responder durante 5 s),
+  o novo host é escolhido por todos com a mesma regra (o menor identificador
+  de quem ficou), por isso todos chegam ao mesmo sem precisar de servidor.
+- Quem chegar depois de uma partida começar fica a ver "Lobby is full" até
+  essa partida acabar.
 - Se os outros jogadores não aparecerem, confirma que a firewall deixa passar
   UDP na porta `8081` (o Windows costuma perguntar na primeira vez) e que a
   rede não bloqueia multicast (algumas redes de universidade/hotspots

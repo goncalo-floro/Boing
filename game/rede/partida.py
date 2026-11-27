@@ -11,6 +11,8 @@ KEEPALIVE_INTERVAL = 0.5
 TIMEOUT = 5.0  # segundos sem mensagens até um jogador ser esquecido
 # Quanto tempo depois do último "start" alheio continuamos a ver o jogo como ocupado.
 BUSY_TIME = 1.5
+# Quanto tempo quem entra espera que lhe digam quem é o host antes de eleger um.
+HOST_WAIT = 2.0
 
 
 class Fase(Enum):
@@ -41,15 +43,29 @@ class Partida:
         self.reset()
 
     def reset(
-        self, lock: str = "", name: str = "", map_name: str = "", map_signature: str = ""
+        self,
+        lock: str = "",
+        name: str = "",
+        map_name: str = "",
+        map_signature: str = "",
+        as_host: bool = False,
     ) -> None:
-        """Volta ao estado de quem acabou de entrar numa sala."""
+        """Volta ao estado de quem acabou de entrar numa sala.
+
+        as_host: quem cria a sala começa como host; quem entra numa que já
+        existe fica a saber quem é o host pelos "hello" dos outros.
+        """
         # Anunciados no "hello" para a lista de salas: o cadeado (hash do
         # código, "" se a sala for pública), o nome e o mapa (nome + hash).
         self.lock = lock
         self.room_name = name
         self.map_name = map_name
         self.map_signature = map_signature
+        # Token do host (o único que pode carregar START); None: ainda não sabemos.
+        self.host: str | None = self.token if as_host else None
+        # Se ninguém nos disser quem é o host até aqui, elegemos um nós próprios.
+        self._host_deadline = time.perf_counter() + HOST_WAIT
+        self.host_id: int | None = None
         self.player_id: int | None = None
         self.full = False
         self.lobby_players: list[int] = []
@@ -63,15 +79,24 @@ class Partida:
         return self.fase is not Fase.LOBBY
 
     @property
+    def is_host(self) -> bool:
+        return self.host == self.token
+
+    @property
     def can_start(self) -> bool:
         return (
             self.fase is Fase.LOBBY
+            and self.is_host
             and self.player_id is not None
             and MIN_PLAYERS <= len(self.lobby_players) <= MAX_PLAYERS
         )
 
     def update(self, now: float) -> None:
         self._forget_silent_peers(now)
+        if self.host is None and now >= self._host_deadline:
+            # Ninguém anunciou um host (a sala esvaziou entretanto, ou só
+            # há jogos antigos): escolhe-se um como quando o host sai.
+            self._elect_host()
         if self.fase is Fase.LOBBY:
             self._refresh_lobby(now)
         elif self.fase is Fase.JOGO:
@@ -115,7 +140,12 @@ class Partida:
         self._last_keepalive = now
         if self.fase is Fase.LOBBY:
             self._send(
-                "hello", self.lock, self.room_name, self.map_name, self.map_signature
+                "hello",
+                self.lock,
+                self.room_name,
+                self.map_name,
+                self.map_signature,
+                self.host or "",
             )
         elif self.fase is Fase.FIM:
             # Continuar a mandar o tempo garante que quem ainda joga o recebe.
@@ -165,6 +195,31 @@ class Partida:
         self.full = index >= MAX_PLAYERS or now < self._busy_until
         self.player_id = None if self.full else index + 1
         self.lobby_players = list(range(1, min(len(tokens), MAX_PLAYERS) + 1))
+        in_lobby = tokens[:MAX_PLAYERS]
+        self.host_id = in_lobby.index(self.host) + 1 if self.host in in_lobby else None
+
+    # --- Host ---------------------------------------------------------------
+    # Sem servidor, cada jogo decide quem é o host com as mesmas regras, por
+    # isso todos chegam ao mesmo:
+    # - quem cria a sala é o host, e cada "hello" diz quem é o host;
+    # - quem entra adota o host anunciado (se for alguém que está na sala);
+    # - se o host sai, o novo host é o menor token de quem ficou na sala;
+    # - se dois hosts forem anunciados (ex.: rede partida e voltou a juntar),
+    #   fica o de menor token.
+
+    def _host_present(self, token: str | None) -> bool:
+        return token is not None and (token == self.token or token in self.peers)
+
+    def _consider_host(self, announced: str) -> None:
+        if not self._host_present(announced):
+            return  # vazio, ou alguém que já saiu (ou que ainda não ouvimos)
+        if not self._host_present(self.host):
+            self.host = announced
+        elif announced != self.host:
+            self.host = min(announced, self.host)
+
+    def _elect_host(self) -> None:
+        self.host = min([self.token, *self.peers])
 
     def _pid(self, token: str) -> int | None:
         """Id de um jogador da partida atual (None se não estiver nela)."""
@@ -177,12 +232,16 @@ class Partida:
         pid = self._pid(token)
         if pid is not None:
             self.others.pop(pid, None)  # o fantasma desaparece com o jogador
+        if token == self.host:
+            self._elect_host()  # o host saiu: passa para quem ficou
 
     def _forget_silent_peers(self, now: float) -> None:
         for token in [t for t, (seen, _) in self.peers.items() if now - seen > TIMEOUT]:
             self._forget(token)
 
     def _on_hello(self, token: str, fields: list[str]) -> None:
+        if len(fields) > 4:
+            self._consider_host(fields[4])
         # Um jogador da partida voltou ao lobby (carregou "Play again"):
         # quem está no scoreboard volta com ele, como fazia o servidor.
         if self.fase is Fase.FIM and token in self.players:
