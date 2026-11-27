@@ -80,4 +80,5 @@ class OnlineModeState(Estado):
             engine.rede.full,
             engine.start_button,
             engine.online_back_button,
+            engine.rede.can_start,
         )

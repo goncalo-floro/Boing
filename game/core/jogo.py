@@ -77,8 +77,13 @@ class Jogo:
             color=PLAYER_COLORS[0],
         )
         self.balls = [self.ball]
-        self.camera_x = 0.0
-        self.camera_y = 0.0
+        # A câmara já começa a enquadrar a bola (mapas maiores que o ecrã).
+        self.camera_x = float(
+            min(max(0, self.ball.x - CAMERA_LEFT_THRESHOLD), self.max_camera_x)
+        )
+        self.camera_y = float(
+            min(max(0, self.ball.y - CAMERA_BOTTOM_THRESHOLD), self.max_camera_y)
+        )
         self.estado: EstadoPartida | None = None
         self.change_state(Countdown(countdown) if countdown > 0 else Running())
 

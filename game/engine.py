@@ -21,6 +21,7 @@ from game.rendering.desenho import (
     desenhar_fantasma,
     desenhar_interface,
     desenhar_plataforma,
+    desenhar_seta_vitoria,
     limpar_ecra,
 )
 
@@ -254,6 +255,13 @@ class EnginePygame:
                 self.jogo.camera_y,
                 self.jogo.camera_x,
             )
+        desenhar_seta_vitoria(
+            self.screen,
+            self.jogo.platforms,
+            self.jogo.ball,
+            self.jogo.camera_y,
+            self.jogo.camera_x,
+        )
         desenhar_interface(
             self.screen,
             tempo,
