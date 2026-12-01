@@ -4,6 +4,18 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from game.constantes import (
+    BOUNCY_PLATFORM_CODE,
+    DEFAULT_MAP_PATH,
+    INVERTED_PLATFORM_CODE,
+    LASER_CODE,
+    MAPS_DIR,
+    MAX_CODE,
+    MOVING_PLATFORM_CODE,
+    SHARED_PLATFORM_CODE,
+    START_PLATFORM_CODE,
+    VICTORY_CODE,
+)
 from game.entities.laser import Laser
 from game.entities.plataforma_movivel import PlataformaMovivel
 from game.entities.plataforma import Plataforma
@@ -11,18 +23,6 @@ from game.entities.plataforma_inicial import PlataformaInicial
 from game.entities.plataforma_inversa import PlataformaInversa
 from game.entities.plataforma_saltitante import PlataformaSaltitante
 from game.entities.plataforma_vitoria import PlataformaVitoria
-
-
-SHARED_PLATFORM_CODE = 16
-START_PLATFORM_CODE = -1
-VICTORY_CODE = 17
-LASER_CODE = 18
-BOUNCY_PLATFORM_CODE = 19
-MOVING_PLATFORM_CODE = 20
-INVERTED_PLATFORM_CODE = 21
-MAX_CODE = INVERTED_PLATFORM_CODE
-MAPS_DIR = Path(__file__).resolve().parents[2] / "maps"
-DEFAULT_MAP_PATH = MAPS_DIR / "default.csv"
 
 
 @dataclass(frozen=True)

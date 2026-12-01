@@ -1,36 +1,32 @@
 from pathlib import Path
 
-from game.core.estados_partida import (
+from game.constantes import (
+    BALL_RADIUS,
+    CAMERA_BOTTOM_THRESHOLD,
+    CAMERA_LEFT_THRESHOLD,
+    CAMERA_RIGHT_THRESHOLD,
+    CAMERA_TOP_THRESHOLD,
     COUNTDOWN_SECONDS,
-    Countdown,
-    EstadoPartida,
-    Ganhou,
-    Running,
+    DEFAULT_MAP_PATH,
+    MAP_CELL_HEIGHT,
+    MAP_CELL_WIDTH,
+    MAP_OFFSET_Y,
+    MAP_PLATFORM_INSET,
+    PLAYER_COLORS,
+    WORLD_HEIGHT,
+    WORLD_WIDTH,
 )
+from game.core.estados_partida import Countdown, EstadoPartida, Ganhou, Running
 from game.core.colisao import alcance_vertical, circulo_intersecta_retangulo
-from game.core.mapa import DEFAULT_MAP_PATH, carregar_dados_mapa, ler_mapa
-from game.entities.bola import BALL_RADIUS, Bola
+from game.core.mapa import carregar_dados_mapa, ler_mapa
+from game.entities.bola import Bola
 from game.entities.laser import Laser
 from game.entities.plataforma_movivel import PlataformaMovivel
-from game.entities.plataforma import PLAYER_COLORS
 from game.entities.plataforma_inicial import PlataformaInicial
 from game.entities.plataforma_inversa import PlataformaInversa
 from game.entities.plataforma_saltitante import PlataformaSaltitante
 from game.entities.plataforma_vitoria import PlataformaVitoria
 
-
-WORLD_WIDTH = 800
-WORLD_HEIGHT = 600
-PLAYER_SPEED = 380.0
-MAP_CELL_WIDTH = 80
-MAP_CELL_HEIGHT = 65
-MAP_OFFSET_Y = 60
-MAP_PLATFORM_INSET = 6
-CAMERA_TOP_THRESHOLD = WORLD_HEIGHT * 0.3
-CAMERA_BOTTOM_THRESHOLD = WORLD_HEIGHT * 0.7
-CAMERA_LEFT_THRESHOLD = WORLD_WIDTH * 0.3
-CAMERA_RIGHT_THRESHOLD = WORLD_WIDTH * 0.7
-PLAYER_COUNT = 1
 
 class Jogo:
     def __init__(

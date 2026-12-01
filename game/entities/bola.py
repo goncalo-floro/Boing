@@ -1,10 +1,7 @@
 import math
 
+from game.constantes import BALL_RADIUS, GRAVITY
 from game.entities.estados_bola import EstadoBola, Morto, Subir
-
-
-GRAVITY = 1500.0
-BALL_RADIUS = 18
 
 
 class Bola:

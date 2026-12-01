@@ -1,10 +1,7 @@
 import math
 
+from game.constantes import COUNTDOWN_SECONDS, GO_MESSAGE_SECONDS
 from game.entities.estados_bola import saltar
-
-
-COUNTDOWN_SECONDS = 3.0
-GO_MESSAGE_SECONDS = 0.6
 
 
 class EstadoPartida:

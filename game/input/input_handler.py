@@ -1,10 +1,7 @@
 from collections.abc import Mapping
 
+from game.constantes import MAX_PLAYERS
 from game.input.command import Command, Dive, Left, Quit, Restart, Right, PauseGame
-
-
-
-MAX_PLAYERS = 4
 
 
 class InputHandler:

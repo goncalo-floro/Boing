@@ -2,26 +2,19 @@ import time
 from collections.abc import Callable
 from enum import Enum, auto
 
+from game.constantes import (
+    BALL_HEARTBEAT,
+    BUSY_TIME,
+    EVENT_REPEATS,
+    EVENT_REPEAT_INTERVAL,
+    HOST_WAIT,
+    KEEPALIVE_INTERVAL,
+    MAX_PLAYERS,
+    MIN_PLAYERS,
+    TIMEOUT,
+)
 from game.rede.fantasma import Fantasma, ModeloBola, Snapshot
 from game.rede.mensagem import Mensagem
-
-
-MIN_PLAYERS = 2
-MAX_PLAYERS = 4
-KEEPALIVE_INTERVAL = 0.5
-TIMEOUT = 5.0  # segundos sem mensagens até um jogador ser esquecido
-# Quanto tempo depois do último "start" alheio continuamos a ver o jogo como ocupado.
-BUSY_TIME = 1.5
-# Quanto tempo quem entra espera que lhe digam quem é o host antes de eleger um.
-HOST_WAIT = 2.0
-# A bola só é enviada quando muda (salto, dive, direção...); este snapshot
-# periódico repara o fantasma dos outros se algum desses pacotes se perder.
-BALL_HEARTBEAT = 0.3
-# Um evento perdido (ex.: o salto) deixaria o fantasma a cair até ao próximo
-# snapshot; por isso cada evento é reenviado (igual, com o mesmo seq) mais
-# umas vezes, espaçadas para sobreviver a perdas em rajada.
-EVENT_REPEATS = 3
-EVENT_REPEAT_INTERVAL = 0.05
 
 
 class Fase(Enum):

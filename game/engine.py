@@ -3,10 +3,18 @@ from pathlib import Path
 import pygame
 from pygame._sdl2 import controller
 
-from game.core.estados_partida import COUNTDOWN_SECONDS
-from game.core.jogo import Jogo, WORLD_HEIGHT, WORLD_WIDTH
-from game.core.mapa import DEFAULT_MAP_PATH
-from game.entities.plataforma import PLAYER_COLORS
+from game.constantes import (
+    CONTROLLER_DEADZONE,
+    COUNTDOWN_SECONDS,
+    DEFAULT_MAP_PATH,
+    FPS,
+    PLAYER_COLORS,
+    PLAYER_DIVE_KEYS,
+    PLAYER_KEYS,
+    WORLD_HEIGHT,
+    WORLD_WIDTH,
+)
+from game.core.jogo import Jogo
 from game.input.input_handler import InputHandler
 from game.menus.estado import Estado
 from game.menus.jogo import PlayingState
@@ -23,27 +31,6 @@ from game.rendering.desenho import (
     desenhar_seta_vitoria,
     limpar_ecra,
 )
-
-
-FPS = 60
-
-PLAYER_KEYS = [
-    {pygame.K_a: "left", pygame.K_d: "right"},
-    {pygame.K_LEFT: "left", pygame.K_RIGHT: "right"},
-    {pygame.K_j: "left", pygame.K_l: "right"},
-    {pygame.K_KP4: "left", pygame.K_KP6: "right"},
-]
-
-# Dive é edge-triggered (KEYDOWN), para não repetir enquanto a tecla está premida.
-PLAYER_DIVE_KEYS = {
-    pygame.K_s: 0,
-    pygame.K_DOWN: 1,
-    pygame.K_k: 2,
-    pygame.K_KP5: 3,
-}
-
-# Os eixos do controller vão de -32768 a 32767.
-CONTROLLER_DEADZONE = 16000
 
 
 class EnginePygame:

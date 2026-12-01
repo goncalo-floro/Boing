@@ -2,23 +2,21 @@ import bisect
 import math
 from dataclasses import dataclass
 
+from game.constantes import (
+    JITTER_DECAY,
+    MAX_EXTRAPOLATION,
+    MAX_RENDER_DELAY,
+    MAX_STEP,
+    MIN_RENDER_DELAY,
+    POS_TOLERANCE,
+    RENDER_MARGIN,
+    SMOOTH_TIME,
+    SNAP_DISTANCE,
+    VX_TOLERANCE,
+    VY_TOLERANCE,
+)
 from game.entities.bola import Bola
 from game.entities.estados_bola import ESTADOS_POR_NOME, Diving
-
-
-POS_TOLERANCE = 2.0  # px
-VX_TOLERANCE = 1.0  # px/s
-VY_TOLERANCE = 5.0  # px/s
-
-SMOOTH_TIME = 0.1
-SNAP_DISTANCE = 150.0
-MAX_STEP = 1 / 60
-
-MIN_RENDER_DELAY = 0.02
-MAX_RENDER_DELAY = 0.25
-RENDER_MARGIN = 0.015
-JITTER_DECAY = 0.99
-MAX_EXTRAPOLATION = 1.0
 
 
 @dataclass(frozen=True)

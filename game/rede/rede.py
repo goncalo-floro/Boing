@@ -1,15 +1,12 @@
 import random
 import time
 
+from game.constantes import ROOM_LIST_MIN_INTERVAL
 from game.rede.fantasma import Fantasma
 from game.rede.ligacao import Ligacao
 from game.rede.mensagem import Mensagem
 from game.rede.partida import Partida
 from game.rede.salas import ListaSalas, Sala, clean_room_name, lock_for
-
-
-# Intervalo mínimo entre duas respostas novas a um pedido da lista de salas.
-ROOM_LIST_MIN_INTERVAL = 1.0
 
 
 class Rede:

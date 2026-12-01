@@ -1,17 +1,12 @@
 import pygame
 
+from game.constantes import ROOM_CODE_LENGTH, ROOM_NAME_LENGTH
 from game.core.mapa import mapas_disponiveis
 from game.input.command import BackToRoomList, JoinRoom
 from game.input.input_handler import InputHandler
 from game.menus.campo_texto import CampoTexto, Seletor, field_rects
 from game.menus.estado import Estado
-from game.rede import (
-    ROOM_CODE_LENGTH,
-    ROOM_NAME_LENGTH,
-    new_room_id,
-    room_code_accepts,
-    room_name_accepts,
-)
+from game.rede import new_room_id, room_code_accepts, room_name_accepts
 from game.rendering.desenho import desenhar_formulario
 
 

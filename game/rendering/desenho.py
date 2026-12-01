@@ -1,14 +1,21 @@
 import math
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pygame
 
+from game.constantes import (
+    BACKGROUND,
+    COIN_SCALE,
+    GHOST_ALPHA,
+    PLAYER_COLORS,
+    SPRITES_DIR,
+    VICTORY_ARROW_MARGIN,
+)
 from game.entities.bola import Bola
 from game.entities.estados_bola import Diving
 from game.entities.laser import Laser
 from game.entities.plataforma_movivel import PlataformaMovivel
-from game.entities.plataforma import PLAYER_COLORS, Plataforma
+from game.entities.plataforma import Plataforma
 from game.entities.plataforma_inversa import PlataformaInversa
 from game.entities.plataforma_saltitante import PlataformaSaltitante
 from game.entities.plataforma_vitoria import PlataformaVitoria
@@ -17,9 +24,6 @@ if TYPE_CHECKING:
     from game.rede import Sala
 
 
-BACKGROUND = (22, 27, 43)
-
-SPRITES_DIR = Path(__file__).resolve().parents[2] / "sprites" / "final"
 _sprites: dict[str, pygame.Surface] = {}
 _sprites_escalados: dict[tuple[str, tuple[int, int]], pygame.Surface] = {}
 
@@ -79,7 +83,6 @@ def desenhar_plataforma(
     screen.blit(_sprite_plataforma(sprite, platform_rect.size), platform_rect)
 
 
-VICTORY_ARROW_MARGIN = 26
 _seta_vitoria: pygame.Surface | None = None
 _setas_rodadas: dict[int, pygame.Surface] = {}
 
@@ -244,9 +247,6 @@ def desenhar_pausa(
         pygame.draw.rect(screen, color, button, border_radius=10)
         text = font.render(label, True, white)
         screen.blit(text, text.get_rect(center=button.center))
-
-
-GHOST_ALPHA = 90
 
 
 def desenhar_fantasma(
@@ -498,7 +498,6 @@ def desenhar_formulario(
     screen.blit(hint, hint.get_rect(center=(center_x, screen.get_height() - 30)))
 
 
-COIN_SCALE = 3
 _moeda: pygame.Surface | None = None
 
 

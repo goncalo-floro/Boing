@@ -3,9 +3,8 @@
 Cada estado decide como a bola reage a eventos: atualização física,
 tecla de dive e aterrar numa plataforma.
 """
-DIVE_SPEED = 1300.0
-DIVE_HORIZONTAL_FACTOR = 0.5
-HIGH_JUMP_MULT = 1.5
+
+from game.constantes import DIVE_HORIZONTAL_FACTOR, DIVE_SPEED, HIGH_JUMP_MULT
 
 
 class EstadoBola:
