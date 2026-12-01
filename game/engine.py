@@ -6,7 +6,6 @@ from pygame._sdl2 import controller
 from game.core.estados_partida import COUNTDOWN_SECONDS
 from game.core.jogo import Jogo, WORLD_HEIGHT, WORLD_WIDTH
 from game.core.mapa import DEFAULT_MAP_PATH
-from game.entities.estados_bola import Diving
 from game.entities.plataforma import PLAYER_COLORS
 from game.input.input_handler import InputHandler
 from game.menus.estado import Estado
@@ -248,16 +247,16 @@ class EnginePygame:
                 self.jogo.camera_x,
             )
         if self.rede is not None:
-            for pid, (x, y, dead, ball_state) in self.rede.others.items():
-                if not dead:
+            for pid, fantasma in self.rede.others.items():
+                if not fantasma.dead:
                     desenhar_fantasma(
                         self.screen,
-                        x,
-                        y,
+                        fantasma.draw_x,
+                        fantasma.draw_y,
                         PLAYER_COLORS[pid - 1],
                         self.jogo.camera_y,
                         camera_x=self.jogo.camera_x,
-                        diving=ball_state == Diving.name,
+                        diving=fantasma.diving,
                     )
         for ball in self.jogo.balls:
             desenhar_bola(

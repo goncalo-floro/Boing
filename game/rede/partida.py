@@ -2,6 +2,7 @@ import time
 from collections.abc import Callable
 from enum import Enum, auto
 
+from game.rede.fantasma import Fantasma, ModeloBola, Snapshot
 from game.rede.mensagem import Mensagem
 
 
@@ -13,6 +14,14 @@ TIMEOUT = 5.0  # segundos sem mensagens até um jogador ser esquecido
 BUSY_TIME = 1.5
 # Quanto tempo quem entra espera que lhe digam quem é o host antes de eleger um.
 HOST_WAIT = 2.0
+# A bola só é enviada quando muda (salto, dive, direção...); este snapshot
+# periódico repara o fantasma dos outros se algum desses pacotes se perder.
+BALL_HEARTBEAT = 0.3
+# Um evento perdido (ex.: o salto) deixaria o fantasma a cair até ao próximo
+# snapshot; por isso cada evento é reenviado (igual, com o mesmo seq) mais
+# umas vezes, espaçadas para sobreviver a perdas em rajada.
+EVENT_REPEATS = 3
+EVENT_REPEAT_INTERVAL = 0.05
 
 
 class Fase(Enum):
@@ -36,10 +45,21 @@ class Partida:
             "hello": self._on_hello,
             "bye": self._on_bye,
             "start": self._on_start,
-            "pos": self._on_pos,
+            "bola": self._on_bola,
             "fin": self._on_fin,
         }
         self._last_keepalive = 0.0
+        # Envio da nossa bola: número do próximo snapshot, a bola e o x do
+        # frame anterior (para medir vx), quando foi o último envio, o último
+        # evento (para o reenviar) e a "sombra", ou seja, o que os outros
+        # estão a prever da nossa bola.
+        self._seq = 0
+        self._ball = None
+        self._ball_x = 0.0
+        self._last_ball_sync = 0.0
+        self._event: Snapshot | None = None
+        self._repeats_left = 0
+        self._shadow: ModeloBola | None = None
         self.reset()
 
     def reset(
@@ -92,6 +112,8 @@ class Partida:
         )
 
     def update(self, now: float) -> None:
+        for ghost in self.others.values():
+            ghost.update(now)
         self._forget_silent_peers(now)
         if self.host is None and now >= self._host_deadline:
             # Ninguém anunciou um host (a sala esvaziou entretanto, ou só
@@ -120,10 +142,61 @@ class Partida:
         self._send("start", *players)
         self._begin(players)
 
-    def send_position(self, ball) -> None:
-        self._send(
-            "pos", f"{ball.x:.1f}", f"{ball.y:.1f}", int(ball.dead), ball.state.name
-        )
+    def sync_ball(self, ball, running: bool, dt: float) -> None:
+        """Chamado a cada frame do jogo; só envia quando é preciso.
+
+        A sombra avança com a mesma física e o mesmo dt que a bola real.
+        Enquanto as duas coincidem, os outros estão a prever bem a nossa bola
+        e não se envia nada; quando algo muda a trajetória (aterrar, dive,
+        mudar de direção, morrer...) elas separam-se e vai um snapshot novo.
+        """
+        now = time.perf_counter()
+        # Bola nova (novo jogo ou restart): o salto de x não é velocidade.
+        if ball is self._ball and dt > 0:
+            vx = (ball.x - self._ball_x) / dt
+        else:
+            vx = 0.0
+        self._ball = ball
+        self._ball_x = ball.x
+        frozen = not running
+
+        if self._shadow is not None:
+            self._shadow.step(dt)
+        since_last = now - self._last_ball_sync
+
+        if self._shadow is None or self._shadow.diverges(ball, vx, frozen):
+            self._send_snapshot(ball, vx, frozen, now, EVENT_REPEATS)
+        elif self._repeats_left and since_last >= EVENT_REPEAT_INTERVAL:
+            # O mesmo evento outra vez (mesmo seq): quem já o tem ignora-o.
+            self._repeats_left -= 1
+            self._last_ball_sync = now
+            self._send("bola", *self._event.fields())
+        elif since_last >= BALL_HEARTBEAT:
+            self._send_snapshot(ball, vx, frozen, now, 0)
+
+    def _send_snapshot(
+        self, ball, vx: float, frozen: bool, now: float, repeats: int
+    ) -> None:
+        snap = Snapshot(
+            self._seq,
+            now,
+            ball.x,
+            ball.y,
+            vx,
+            ball.velocity_y,
+            ball.state.name,
+            frozen,
+        ).rounded()
+        self._seq += 1
+        self._event = snap
+        self._repeats_left = repeats
+        self._last_ball_sync = now
+        self._send("bola", *snap.fields())
+        # A sombra parte do snapshot já arredondado, tal como os outros.
+        if self._shadow is None:
+            self._shadow = ModeloBola(snap)
+        else:
+            self._shadow.apply(snap)
 
     def send_finish(self, tempo: float) -> None:
         # Enviado em cada frame depois de chegar, caso algum pacote se perca.
@@ -160,6 +233,8 @@ class Partida:
         self.player_id = players.index(self.token) + 1
         self.full = False
         self.fase = Fase.JOGO
+        # A primeira bola do jogo vai logo, sem esperar pelo heartbeat.
+        self._shadow = None
 
     def _back_to_lobby(self) -> None:
         self.fase = Fase.LOBBY
@@ -167,8 +242,8 @@ class Partida:
         self.players: list[str] = []
         # token -> tempo de quem já chegou ao fim (eu incluído)
         self.finish_times: dict[str, float] = {}
-        # id -> (x, y, dead, nome do estado da bola)
-        self.others: dict[int, tuple[int, int, bool, str]] = {}
+        # id -> fantasma da bola desse jogador
+        self.others: dict[int, Fantasma] = {}
         # Classificação final [(id, tempo), ...]; None enquanto o jogo decorre.
         self.results: list[tuple[int, float]] | None = None
 
@@ -259,12 +334,17 @@ class Partida:
             # Começou um jogo sem nós: ficamos de fora enquanto ele durar.
             self._busy_until = time.perf_counter() + BUSY_TIME
 
-    def _on_pos(self, token: str, fields: list[str]) -> None:
+    def _on_bola(self, token: str, fields: list[str]) -> None:
         pid = self._pid(token)
         if self.fase is not Fase.JOGO or pid is None:
-            return  # posição de outra partida
-        x, y, dead, ball_state = fields
-        self.others[pid] = (round(float(x)), round(float(y)), dead == "1", ball_state)
+            return  # bola de outra partida
+        snap = Snapshot.from_fields(fields)
+        now = time.perf_counter()
+        ghost = self.others.get(pid)
+        if ghost is None:
+            self.others[pid] = Fantasma(snap, now)
+        else:
+            ghost.receive(snap, now)
 
     def _on_fin(self, token: str, fields: list[str]) -> None:
         if self.fase is Fase.LOBBY or token not in self.players:

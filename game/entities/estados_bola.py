@@ -110,3 +110,8 @@ class Diving(EstadoBola):
 class Morto(EstadoBola):
     name = "dead"
     horizontal_factor = 0.0
+
+
+ESTADOS_POR_NOME: dict[str, type[EstadoBola]] = {
+    estado.name: estado for estado in (Subir, HighJump, Descer, Diving, Morto)
+}

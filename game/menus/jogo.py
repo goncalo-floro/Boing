@@ -48,7 +48,7 @@ class PlayingState(Estado):
         if engine.online:
             if engine.rede is None:
                 raise RuntimeError("Online mode has no network connection.")
-            engine.rede.send_position(engine.jogo.ball)
+            engine.rede.sync_ball(engine.jogo.ball, engine.jogo.running, dt)
             if engine.jogo.won:
                 engine.rede.send_finish(self.tempo)
             elif self.timer_started:
