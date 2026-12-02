@@ -1,4 +1,4 @@
-from game.core.jogo import PLAYER_SPEED
+from game.constantes import DEFAULT_MAP_PATH, PLAYER_SPEED
 
 
 class Command:

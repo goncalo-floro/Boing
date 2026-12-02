@@ -1,10 +1,4 @@
-PLATFORM_WIDTH = 110
-PLAYER_COLORS = (
-    (83, 210, 153),
-    (91, 166, 255),
-    (224, 120, 255),
-    (255, 116, 116),
-)
+from game.constantes import PLATFORM_WIDTH
 
 
 class Plataforma:

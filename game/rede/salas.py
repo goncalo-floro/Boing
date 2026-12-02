@@ -2,16 +2,13 @@ import hashlib
 import random
 from dataclasses import dataclass
 
+from game.constantes import (
+    ROOM_ID_CHARS,
+    ROOM_ID_LENGTH,
+    ROOM_NAME_LENGTH,
+    ROOM_TIMEOUT,
+)
 from game.rede.mensagem import Mensagem
-
-
-# O id distingue salas com o mesmo nome e aparece no ecrã como "#K7QF";
-# sem I/O/0/1 para não se confundir ao ser lido.
-ROOM_ID_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-ROOM_ID_LENGTH = 4
-ROOM_NAME_LENGTH = 16
-ROOM_CODE_LENGTH = 8
-ROOM_TIMEOUT = 5.0  # segundos sem notícias de um jogador até sair da lista
 
 
 def new_room_id() -> str:

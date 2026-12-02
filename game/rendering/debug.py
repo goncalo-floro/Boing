@@ -2,20 +2,20 @@
 
 import pygame
 
+from game.constantes import (
+    BALL_COLOR,
+    EDGE_COLOR,
+    HITBOX_COLOR,
+    IGNORED_COLOR,
+    LASER_COLOR,
+    PANEL_TEXT,
+    PATH_COLOR,
+    SWEEP_COLOR,
+    VELOCITY_COLOR,
+)
 from game.entities.laser import Laser
 from game.entities.plataforma_inversa import PlataformaInversa
 from game.entities.plataforma_movivel import PlataformaMovivel
-
-
-HITBOX_COLOR = (0, 255, 120)
-EDGE_COLOR = (255, 255, 0)
-LASER_COLOR = (255, 60, 60)
-IGNORED_COLOR = (110, 110, 130)
-SWEEP_COLOR = (80, 200, 255)
-PATH_COLOR = (80, 200, 255)
-BALL_COLOR = (255, 0, 255)
-VELOCITY_COLOR = (255, 160, 0)
-PANEL_TEXT = (230, 235, 245)
 
 
 def desenhar_debug(

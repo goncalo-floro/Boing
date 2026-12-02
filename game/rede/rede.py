@@ -1,14 +1,12 @@
 import random
 import time
 
+from game.constantes import ROOM_LIST_MIN_INTERVAL
+from game.rede.fantasma import Fantasma
 from game.rede.ligacao import Ligacao
 from game.rede.mensagem import Mensagem
 from game.rede.partida import Partida
 from game.rede.salas import ListaSalas, Sala, clean_room_name, lock_for
-
-
-# Intervalo mínimo entre duas respostas novas a um pedido da lista de salas.
-ROOM_LIST_MIN_INTERVAL = 1.0
 
 
 class Rede:
@@ -118,8 +116,9 @@ class Rede:
     def start(self) -> None:
         self.partida.start()
 
-    def send_position(self, ball) -> None:
-        self.partida.send_position(ball)
+    def sync_ball(self, ball, running: bool, dt: float) -> None:
+        """Chamado a cada frame; só envia a bola quando os outros a deixariam de prever."""
+        self.partida.sync_ball(ball, running, dt)
 
     def send_finish(self, tempo: float) -> None:
         self.partida.send_finish(tempo)
@@ -159,7 +158,7 @@ class Rede:
         return self.partida.lobby_players
 
     @property
-    def others(self) -> dict[int, tuple[int, int, bool, str]]:
+    def others(self) -> dict[int, Fantasma]:
         return self.partida.others
 
     @property

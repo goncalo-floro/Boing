@@ -2,6 +2,16 @@ import time
 
 import pygame
 
+from game.constantes import (
+    FIRST_REFRESH_DELAY,
+    MAX_PLAYERS,
+    MAX_VISIBLE_ROOMS,
+    REFRESH_INTERVAL,
+    ROOM_ROW_GAP,
+    ROOM_ROW_HEIGHT,
+    ROOM_ROW_TOP,
+    ROOM_ROW_WIDTH,
+)
 from game.core.mapa import MapaDisponivel, encontrar_mapa, mapas_disponiveis
 from game.input.command import (
     AskRoomCode,
@@ -13,17 +23,7 @@ from game.input.command import (
 from game.input.input_handler import InputHandler
 from game.menus.estado import Estado
 from game.rede import Sala
-from game.rede.partida import MAX_PLAYERS
 from game.rendering.desenho import desenhar_lista_salas
-
-
-MAX_VISIBLE_ROOMS = 5
-ROOM_ROW_TOP = 140
-ROOM_ROW_HEIGHT = 48
-ROOM_ROW_GAP = 10
-ROOM_ROW_WIDTH = 600
-REFRESH_INTERVAL = 3.0  # segundos entre pedidos automáticos da lista de salas
-FIRST_REFRESH_DELAY = 1.0  # o 2.º pedido, logo depois de abrir o menu
 
 
 def can_join(sala: Sala) -> bool:

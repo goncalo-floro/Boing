@@ -1,12 +1,7 @@
 from collections.abc import Callable
 
 import pygame
-
-
-FIELD_TOP = 165
-FIELD_GAP = 88
-FIELD_WIDTH = 380
-FIELD_HEIGHT = 50
+from game.constantes import FIELD_GAP, FIELD_HEIGHT, FIELD_TOP, FIELD_WIDTH
 
 
 def field_rects(screen: pygame.Surface, count: int) -> list[pygame.Rect]:
