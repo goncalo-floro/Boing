@@ -62,8 +62,6 @@ class RoomCodeState(Estado):
 
     def _try_join(self, dt: float) -> None:
         engine = self.engine
-        if engine.rede is None:
-            raise RuntimeError("Room code screen has no network connection.")
         # A sala pode ter mudado (ou desaparecido) desde que foi escolhida.
         sala = engine.rede.find_room(self.sala.room_id)
         if sala is None:

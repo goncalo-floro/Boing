@@ -71,7 +71,7 @@ class PauseGame(Command):
         if not isinstance(engine.state, PlayingState):
             return
         # Em local, morrer/ganhar já leva ao ecrã de resultado.
-        if not engine.online and (engine.jogo.ball.dead or engine.jogo.won):
+        if not engine.rede.online and (engine.jogo.ball.dead or engine.jogo.won):
             return
         engine.push_state(PauseState(engine))
 
@@ -147,8 +147,6 @@ class StartOnlineGame(Command):
         self.receiver = receiver
 
     def execute(self, dt):
-        if self.receiver.rede is None:
-            raise RuntimeError("No network connection is available.")
         self.receiver.rede.start()
 
 
@@ -187,8 +185,6 @@ class JoinRoom(Command):
     def execute(self, dt):
         from game.menus.online_mode import OnlineModeState
 
-        if self.receiver.rede is None:
-            raise RuntimeError("No network connection is available.")
         self.receiver.rede.join_room(
             self.room_id,
             self.name,
@@ -221,8 +217,6 @@ class BackToRoomList(Command):
     def execute(self, dt):
         from game.menus.room_list import RoomListState
 
-        if self.receiver.rede is None:
-            raise RuntimeError("No network connection is available.")
         self.receiver.rede.leave_room()
         self.receiver.change_state(RoomListState(self.receiver))
 
@@ -252,11 +246,10 @@ class BackToLobby(Command):
     def execute(self, dt):
         from game.core.mapa import DEFAULT_MAP_PATH
         from game.menus.lobby import LobbyState
+        from game.rede import RedeLocal
 
-        if self.receiver.rede is not None:
-            self.receiver.rede.close()
-            self.receiver.rede = None
-        self.receiver.online = False
+        self.receiver.rede.close()
+        self.receiver.rede = RedeLocal()
         self.receiver.map_path = DEFAULT_MAP_PATH
         self.receiver.change_state(LobbyState(self.receiver))
 
@@ -266,8 +259,6 @@ class RestartOnlineGame(Command):
         self.receiver = receiver
 
     def execute(self, dt):
-        if self.receiver.rede is None:
-            raise RuntimeError("No network connection is available.")
         self.receiver.rede.restart()
 
 

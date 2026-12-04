@@ -73,8 +73,6 @@ class RoomListState(Estado):
     def refresh(self) -> None:
         """Pede a lista de salas à Rede e guarda a resposta até ao próximo pedido."""
         engine = self.engine
-        if engine.rede is None:
-            raise RuntimeError("Room list has no network connection.")
         self.rooms = engine.rede.request_room_list()[:MAX_VISIBLE_ROOMS]
         self.room_rects = [self._row_rect(i) for i in range(len(self.rooms))]
         self.refreshed_at = time.perf_counter()

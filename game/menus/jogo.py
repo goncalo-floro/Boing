@@ -23,7 +23,7 @@ class PlayingState(Estado):
 
     def resume(self) -> None:
         # Em local o tempo em pausa não conta; online o jogo nunca parou.
-        if not self.engine.online:
+        if not self.engine.rede.online:
             self.start_time += time.perf_counter() - self.paused_at
 
     def update(self, dt: float) -> None:
@@ -45,9 +45,7 @@ class PlayingState(Estado):
             self.timer_started = True
             self.start_time = time.perf_counter()
 
-        if engine.online:
-            if engine.rede is None:
-                raise RuntimeError("Online mode has no network connection.")
+        if engine.rede.online:
             engine.rede.sync_ball(engine.jogo.ball, engine.jogo.running, dt)
             if engine.jogo.won:
                 engine.rede.send_finish(self.tempo)

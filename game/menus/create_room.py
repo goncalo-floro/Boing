@@ -84,9 +84,7 @@ class CreateRoomState(Estado):
 
     def _try_create(self, dt: float) -> None:
         engine = self.engine
-        if engine.rede is None:
-            raise RuntimeError("Create room screen has no network connection.")
-        name = self.name.text.strip()
+        name =self.name.text.strip()
         if not name:
             self.error_message = "Give the room a name"
             self.focus = 0

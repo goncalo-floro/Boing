@@ -62,13 +62,11 @@ class OnlineModeState(Estado):
             if engine.state is not self:
                 return
 
-        if engine.rede is not None and engine.rede.started:
+        if engine.rede.started:
             engine.input_handler.execute("enter_online_game", dt)
 
     def draw(self) -> None:
         engine = self.engine
-        if engine.rede is None:
-            raise RuntimeError("Online mode has no network connection.")
         desenhar_lobby_online(
             engine.screen,
             engine.font,

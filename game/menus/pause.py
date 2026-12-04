@@ -15,7 +15,7 @@ class PauseState(Estado):
 
     def __init__(self, engine) -> None:
         super().__init__(engine)
-        self.frozen = not engine.online
+        self.frozen = not engine.rede.online
         # Handler próprio: o do PlayingState fica intacto para quando retomar.
         self.input_handler = InputHandler(
             [],
