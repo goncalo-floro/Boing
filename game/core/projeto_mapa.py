@@ -166,6 +166,10 @@ class ProjetoMapa:
         ]
         if len(inicios) > 1:
             problemas.casas.update(inicios)
+        if not inicios:
+            problemas.mensagens.append(
+                "O mapa precisa de uma plataforma inicial (Start, -1)."
+            )
 
         if not any(VICTORY_CODE in linha for linha in self.celulas):
             problemas.mensagens.append(

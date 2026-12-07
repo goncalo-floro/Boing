@@ -94,8 +94,11 @@ def desenhar_lista_projetos(
     screen.blit(hint, hint.get_rect(center=(center_x, screen.get_height() - 30)))
 
 
-def _platform_rect(cell: pygame.Rect) -> pygame.Rect:
-    rect = pygame.Rect(0, 0, PLATFORM_W, PLATFORM_H)
+def _platform_rect(cell: pygame.Rect, zoom: float) -> pygame.Rect:
+    """A plataforma dentro da casa, à escala do zoom."""
+    rect = pygame.Rect(
+        0, 0, max(4, round(PLATFORM_W * zoom)), max(3, round(PLATFORM_H * zoom))
+    )
     rect.center = cell.center
     return rect
 
@@ -120,7 +123,8 @@ def _draw_cell(
     code = editor.projeto.celulas[linha][coluna]
     if code == 0:
         return
-    platform = _platform_rect(cell)
+    zoom = editor.zoom_factor
+    platform = _platform_rect(cell, zoom)
 
     if code == MOVING_PLATFORM_CODE:
         bad = (linha, coluna) in editor.problemas.casas
@@ -131,9 +135,9 @@ def _draw_cell(
             nl, nc = linha + dl, coluna + dc
             if nl < editor.projeto.linhas and nc < editor.projeto.colunas:
                 if celulas[nl][nc] == MOVING_PLATFORM_CODE:
-                    end = (cell.centerx + dc * EDITOR_CELL_WIDTH, cell.centery + dl * EDITOR_CELL_HEIGHT)
-                    pygame.draw.line(screen, color, cell.center, end, 3)
-        pygame.draw.circle(screen, color, cell.center, 5)
+                    end = (cell.centerx + dc * editor.cell_w, cell.centery + dl * editor.cell_h)
+                    pygame.draw.line(screen, color, cell.center, end, max(1, round(3 * zoom)))
+        pygame.draw.circle(screen, color, cell.center, max(2, round(5 * zoom)))
         return
 
     if 1 <= code <= 15:
@@ -142,14 +146,22 @@ def _draw_cell(
         else:
             # De outro jogador: só um contorno, para se saber que há ali algo.
             pygame.draw.rect(screen, (70, 76, 100), platform, 1)
-        _player_dots(screen, platform, code)
+        if zoom >= 0.7:
+            _player_dots(screen, platform, code)
+        else:
+            # Pequeno demais para os 4 quadradinhos: um traço com a cor do 1.º jogador.
+            first = (code & -code).bit_length() - 1
+            pygame.draw.line(
+                screen, PLAYER_COLORS[first], platform.bottomleft, platform.bottomright
+            )
         return
 
     screen.blit(_sprite_plataforma(CODE_SPRITES[code], platform.size), platform)
     if code == START_PLATFORM_CODE:
         # A bola do jogador da vista em cima da plataforma inicial.
+        radius = max(2, round(6 * zoom))
         pygame.draw.circle(
-            screen, PLAYER_COLORS[editor.view], (platform.centerx, platform.top - 6), 6
+            screen, PLAYER_COLORS[editor.view], (platform.centerx, platform.top - radius), radius
         )
     if (linha, coluna) in editor.problemas.casas:
         pygame.draw.rect(screen, ERROR, cell, 2)
@@ -161,16 +173,16 @@ def _draw_grid(screen: pygame.Surface, editor: "MapEditorState") -> None:
     map_rect = pygame.Rect(editor.map_origin, editor.map_size)
     pygame.draw.rect(screen, MAP_BG, map_rect)
 
-    first_col = max(0, (area.left - map_rect.left) // EDITOR_CELL_WIDTH)
-    last_col = min(editor.projeto.colunas, (area.right - map_rect.left) // EDITOR_CELL_WIDTH + 1)
-    first_row = max(0, (area.top - map_rect.top) // EDITOR_CELL_HEIGHT)
-    last_row = min(editor.projeto.linhas, (area.bottom - map_rect.top) // EDITOR_CELL_HEIGHT + 1)
+    first_col = max(0, (area.left - map_rect.left) // editor.cell_w)
+    last_col = min(editor.projeto.colunas, (area.right - map_rect.left) // editor.cell_w + 1)
+    first_row = max(0, (area.top - map_rect.top) // editor.cell_h)
+    last_row = min(editor.projeto.linhas, (area.bottom - map_rect.top) // editor.cell_h + 1)
 
     for coluna in range(first_col, last_col + 1):
-        x = map_rect.left + coluna * EDITOR_CELL_WIDTH
+        x = map_rect.left + coluna * editor.cell_w
         pygame.draw.line(screen, GRID_LINE, (x, map_rect.top), (x, map_rect.bottom))
     for linha in range(first_row, last_row + 1):
-        y = map_rect.top + linha * EDITOR_CELL_HEIGHT
+        y = map_rect.top + linha * editor.cell_h
         pygame.draw.line(screen, GRID_LINE, (map_rect.left, y), (map_rect.right, y))
 
     for linha in range(first_row, last_row):
@@ -178,7 +190,7 @@ def _draw_grid(screen: pygame.Surface, editor: "MapEditorState") -> None:
             _draw_cell(screen, editor, linha, coluna, editor.cell_rect(linha, coluna))
 
     hovered = editor.cell_at(pygame.mouse.get_pos())
-    if hovered is not None:
+    if hovered is not None and not editor.moving_view:
         pygame.draw.rect(screen, WHITE, editor.cell_rect(*hovered), 1)
 
     # A borda do mapa tem a cor do jogador da vista.
@@ -198,15 +210,29 @@ def _draw_top_bar(
         else:
             pygame.draw.rect(screen, color, tab, 2, border_radius=8)
             text_color = color
-        label = font.render(f"P{index + 1}", True, text_color)
+        label = small.render(f"P{index + 1}", True, text_color)
         screen.blit(label, label.get_rect(center=tab.center))
 
     mode = "Competition" if editor.projeto.modo == "competition" else "Co-op"
-    _button(screen, small, editor.mode_button, f"Mode: {mode}", (60, 110, 150))
+    _button(screen, small, editor.mode_button, mode, (60, 110, 150))
+
+    # Place (pintar) / Move (arrastar a vista): o ativo fica destacado.
+    moving = editor.moving_view
+    for button, label, active in (
+        (editor.place_button, "Place", not moving),
+        (editor.move_button, "Move", moving),
+    ):
+        _button(screen, small, button, label, (83, 150, 120) if active else DARK)
+
+    _button(screen, small, editor.zoom_out_button, "-")
+    _button(screen, small, editor.zoom_in_button, "+")
+    zoom = small.render(f"{round(editor.zoom_factor * 100)}%", True, WHITE)
+    middle = (editor.zoom_out_button.right + editor.zoom_in_button.left) // 2
+    screen.blit(zoom, zoom.get_rect(center=(middle, editor.zoom_in_button.centery)))
 
     name = editor.projeto.nome + (" *" if editor.dirty else "")
-    text = font.render(name[:18], True, WHITE)
-    screen.blit(text, text.get_rect(midleft=(editor.mode_button.right + 16, editor.mode_button.centery)))
+    text = small.render(name[:22], True, WHITE)
+    screen.blit(text, text.get_rect(midleft=(editor.panel_rect.left + 8, editor.mode_button.centery)))
 
 
 def _draw_panel(

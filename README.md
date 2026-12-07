@@ -80,14 +80,20 @@ No editor:
 - **Platforms**: o que se pinta. Na **Player platform** escolhem-se os
   jogadores em **Players** (P1-P4); todas as outras são automaticamente de
   todos os jogadores. **Start** só pode existir uma: pôr outra tira a antiga.
-- Botão esquerdo pinta (dá para arrastar), direito apaga e o do meio copia a
-  casa para a ferramenta. Roda do rato / setas fazem scroll (`Shift` + roda na
-  horizontal). **Columns**/**Rows** mudam o tamanho (as linhas entram e saem
-  no topo). `Ctrl` + `Z` desfaz.
+- Dois modos (no topo, ou `Tab` para trocar):
+  - **Place**: o botão esquerdo pinta (dá para arrastar), o direito apaga e o
+    do meio copia a casa para a ferramenta;
+  - **Move**: arrastar com o rato move a vista. Manter `Espaço` premido faz o
+    mesmo sem sair do modo Place.
+- **Zoom** (botões `-`/`+` no topo, `Ctrl` + roda ou teclas `-`/`+`): de 25% a
+  140%, para ver e chegar a todo o mapa, mesmo nos grandes. Roda do rato /
+  setas também fazem scroll (`Shift` + roda na horizontal).
+- **Columns**/**Rows** mudam o tamanho (as linhas entram e saem no topo).
+  `Ctrl` + `Z` desfaz.
 - A barra de baixo mostra se o mapa cumpre as regras: as mesmas que o jogo
   verifica ao abrir um mapa (caminhos móveis retos com 2+ casas, no máximo
-  uma plataforma inicial, haver onde começar) e ainda ter pelo menos uma
-  plataforma de vitória. Caminhos inválidos ficam a vermelho.
+  uma plataforma inicial) e ainda ter obrigatoriamente uma plataforma
+  inicial (**Start**) e pelo menos uma plataforma de vitória. Caminhos inválidos ficam a vermelho.
 - **Save** (`Ctrl` + `S`) guarda o projeto; sair (**Back**/`Esc`) também
   guarda. **Export** (`Ctrl` + `E`) só funciona com as regras cumpridas e
   escreve `maps/<nome>.csv`: daí em diante joga-se no **Modo local** ou numa

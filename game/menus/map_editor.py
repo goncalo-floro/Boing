@@ -7,10 +7,12 @@ from game.constantes import (
     EDITOR_CELL_HEIGHT,
     EDITOR_CELL_WIDTH,
     EDITOR_PANEL_WIDTH,
+    EDITOR_SCROLL_MARGIN,
     EDITOR_SCROLL_SPEED,
     EDITOR_STATUS_BAR,
     EDITOR_TOP_BAR,
     EDITOR_UNDO_LIMIT,
+    EDITOR_ZOOMS,
     INVERTED_PLATFORM_CODE,
     LASER_CODE,
     MAX_PLAYERS,
@@ -59,7 +61,9 @@ class MapEditorState(Estado):
       jogador (códigos 1-15) mudam de uma vista para a outra.
     - Paleta: escolhe o que se pinta. Na plataforma de jogador escolhem-se
       os jogadores (P1-P4); as outras são de todos automaticamente.
-    - Botão esquerdo pinta, direito apaga, do meio copia a casa.
+    - Modo Place: botão esquerdo pinta, direito apaga, do meio copia a casa.
+      Modo Move (ou Espaço premido): arrastar move a vista.
+    - Zoom (Ctrl + roda, ou botões -/+) para ver mapas grandes inteiros.
     - As regras são as mesmas que o jogo aplica ao abrir um mapa, e só se
       exporta para maps/ um mapa que as cumpra.
     """
@@ -70,6 +74,10 @@ class MapEditorState(Estado):
         self.view = 0  # índice do jogador da vista (0-3)
         self.tool = 0
         self.player_mask = 1
+        self.move_mode = False  # False: Place (pintar); True: Move (arrastar a vista)
+        self.dragging = False
+        self._cursor = pygame.SYSTEM_CURSOR_ARROW
+        self.zoom = EDITOR_ZOOMS.index(1.0)
         self.scroll_x = 0.0
         self.scroll_y = float("inf")  # começa em baixo, onde está a partida
         self.undo_stack: list[list[list[int]]] = []
@@ -89,6 +97,9 @@ class MapEditorState(Estado):
             {"back_to_projects": OpenMapProjects(engine)},
         )
 
+    def exit(self) -> None:
+        pygame.mouse.set_cursor(pygame.SYSTEM_CURSOR_ARROW)
+
     # --- Layout -------------------------------------------------------------
 
     def _layout(self, screen: pygame.Surface) -> None:
@@ -102,8 +113,12 @@ class MapEditorState(Estado):
         )
         self.status_rect = pygame.Rect(0, self.grid_area.bottom, panel_x, EDITOR_STATUS_BAR)
         self.panel_rect = pygame.Rect(panel_x, EDITOR_TOP_BAR, EDITOR_PANEL_WIDTH, height)
-        self.view_tabs = [pygame.Rect(8 + i * 62, 7, 56, 30) for i in range(MAX_PLAYERS)]
-        self.mode_button = pygame.Rect(264, 7, 170, 30)
+        self.view_tabs = [pygame.Rect(8 + i * 48, 7, 44, 30) for i in range(MAX_PLAYERS)]
+        self.mode_button = pygame.Rect(204, 7, 118, 30)
+        self.place_button = pygame.Rect(334, 7, 64, 30)
+        self.move_button = pygame.Rect(402, 7, 64, 30)
+        self.zoom_out_button = pygame.Rect(478, 7, 26, 30)
+        self.zoom_in_button = pygame.Rect(556, 7, 26, 30)
 
         left = panel_x + 8
         inner = EDITOR_PANEL_WIDTH - 16
@@ -128,10 +143,22 @@ class MapEditorState(Estado):
         self.back_button = pygame.Rect(left, y + 76, inner, 32)
 
     @property
+    def cell_w(self) -> int:
+        return round(EDITOR_CELL_WIDTH * EDITOR_ZOOMS[self.zoom])
+
+    @property
+    def cell_h(self) -> int:
+        return round(EDITOR_CELL_HEIGHT * EDITOR_ZOOMS[self.zoom])
+
+    @property
+    def zoom_factor(self) -> float:
+        return EDITOR_ZOOMS[self.zoom]
+
+    @property
     def map_size(self) -> tuple[int, int]:
         return (
-            self.projeto.colunas * EDITOR_CELL_WIDTH,
-            self.projeto.linhas * EDITOR_CELL_HEIGHT,
+            self.projeto.colunas * self.cell_w,
+            self.projeto.linhas * self.cell_h,
         )
 
     @property
@@ -152,26 +179,52 @@ class MapEditorState(Estado):
     def cell_rect(self, linha: int, coluna: int) -> pygame.Rect:
         x, y = self.map_origin
         return pygame.Rect(
-            x + coluna * EDITOR_CELL_WIDTH,
-            y + linha * EDITOR_CELL_HEIGHT,
-            EDITOR_CELL_WIDTH,
-            EDITOR_CELL_HEIGHT,
+            x + coluna * self.cell_w,
+            y + linha * self.cell_h,
+            self.cell_w,
+            self.cell_h,
         )
 
     def cell_at(self, pos: tuple[int, int]) -> tuple[int, int] | None:
         if not self.grid_area.collidepoint(pos):
             return None
         x, y = self.map_origin
-        coluna = (pos[0] - x) // EDITOR_CELL_WIDTH
-        linha = (pos[1] - y) // EDITOR_CELL_HEIGHT
+        coluna = (pos[0] - x) // self.cell_w
+        linha = (pos[1] - y) // self.cell_h
         if 0 <= linha < self.projeto.linhas and 0 <= coluna < self.projeto.colunas:
             return linha, coluna
         return None
 
     def _clamp_scroll(self) -> None:
+        # Com margem à volta, para as casas da borda não ficarem coladas ao painel.
         map_w, map_h = self.map_size
-        self.scroll_x = min(max(self.scroll_x, 0.0), max(0, map_w - self.grid_area.width))
-        self.scroll_y = min(max(self.scroll_y, 0.0), max(0, map_h - self.grid_area.height))
+        margin = EDITOR_SCROLL_MARGIN
+        self.scroll_x = min(
+            max(self.scroll_x, -margin), max(0, map_w - self.grid_area.width + margin)
+        )
+        self.scroll_y = min(
+            max(self.scroll_y, -margin), max(0, map_h - self.grid_area.height + margin)
+        )
+
+    def _set_zoom(self, step: int, anchor: tuple[int, int] | None = None) -> None:
+        """Muda o zoom mantendo o ponto `anchor` (o rato) no mesmo sítio."""
+        new = min(max(self.zoom + step, 0), len(EDITOR_ZOOMS) - 1)
+        if new == self.zoom:
+            return
+        if anchor is None or not self.grid_area.collidepoint(anchor):
+            anchor = self.grid_area.center
+        origin_x, origin_y = self.map_origin
+        cells_x = (anchor[0] - origin_x) / self.cell_w
+        cells_y = (anchor[1] - origin_y) / self.cell_h
+        self.zoom = new
+        self.scroll_x = self.grid_area.x - (anchor[0] - cells_x * self.cell_w)
+        self.scroll_y = self.grid_area.y - (anchor[1] - cells_y * self.cell_h)
+        self._clamp_scroll()
+
+    @property
+    def moving_view(self) -> bool:
+        """Modo Move ligado, ou Espaço premido (atalho temporário)."""
+        return self.move_mode or bool(pygame.key.get_pressed()[pygame.K_SPACE])
 
     # --- Estado do editor ---------------------------------------------------
 
@@ -204,7 +257,7 @@ class MapEditorState(Estado):
         linhas_antes = self.projeto.linhas
         self.projeto.celulas = self.undo_stack.pop()
         # Linhas acrescentadas/tiradas em cima: a vista não salta.
-        self.scroll_y += (self.projeto.linhas - linhas_antes) * EDITOR_CELL_HEIGHT
+        self.scroll_y += (self.projeto.linhas - linhas_antes) * self.cell_h
         self._clamp_scroll()
         self._changed()
 
@@ -251,7 +304,7 @@ class MapEditorState(Estado):
             self._say(f"{label} can't go further", ERROR_COLOR)
             return
         if label == "Rows":
-            self.scroll_y += delta * EDITOR_CELL_HEIGHT
+            self.scroll_y += delta * self.cell_h
         self._clamp_scroll()
         self._changed()
 
@@ -311,11 +364,17 @@ class MapEditorState(Estado):
             elif event.type == pygame.MOUSEBUTTONDOWN:
                 self._mouse_down(event, dt)
             elif event.type == pygame.MOUSEBUTTONUP:
+                if event.button in (1, 3):
+                    self.dragging = False
                 if event.button == self.stroke:
                     if not self.stroke_changed:
                         self.undo_stack.pop()
                     self.stroke = None
                     self.last_cell = None
+            elif event.type == pygame.MOUSEMOTION and self.dragging:
+                self.scroll_x -= event.rel[0]
+                self.scroll_y -= event.rel[1]
+                self._clamp_scroll()
             elif event.type == pygame.MOUSEMOTION and self.stroke is not None:
                 cell = self.cell_at(event.pos)
                 if cell is not None:
@@ -323,12 +382,15 @@ class MapEditorState(Estado):
                 else:
                     self.last_cell = None
             elif event.type == pygame.MOUSEWHEEL:
-                if self.grid_area.collidepoint(pygame.mouse.get_pos()):
+                mouse = pygame.mouse.get_pos()
+                if pygame.key.get_mods() & pygame.KMOD_CTRL:
+                    self._set_zoom(1 if event.y > 0 else -1, mouse)
+                elif self.grid_area.collidepoint(mouse):
                     horizontal = pygame.key.get_mods() & pygame.KMOD_SHIFT
-                    dx = event.x * EDITOR_CELL_WIDTH
-                    dy = -event.y * EDITOR_CELL_HEIGHT
+                    dx = event.x * self.cell_w
+                    dy = -event.y * self.cell_h
                     if horizontal:
-                        dx, dy = -event.y * EDITOR_CELL_WIDTH, 0
+                        dx, dy = -event.y * self.cell_w, 0
                     self.scroll_x += dx
                     self.scroll_y += dy
                     self._clamp_scroll()
@@ -342,6 +404,17 @@ class MapEditorState(Estado):
             self.scroll_x += dx * EDITOR_SCROLL_SPEED * dt
             self.scroll_y += dy * EDITOR_SCROLL_SPEED * dt
             self._clamp_scroll()
+
+        # Cursor de "mover" por cima do mapa no modo Move.
+        over_grid = self.grid_area.collidepoint(pygame.mouse.get_pos())
+        cursor = (
+            pygame.SYSTEM_CURSOR_SIZEALL
+            if self.moving_view and over_grid
+            else pygame.SYSTEM_CURSOR_ARROW
+        )
+        if cursor != self._cursor:
+            self._cursor = cursor
+            pygame.mouse.set_cursor(cursor)
 
         if self.message is not None:
             text, color, left = self.message
@@ -364,11 +437,20 @@ class MapEditorState(Estado):
             self.view = event.key - pygame.K_1
         elif event.key == pygame.K_m:
             self._toggle_mode()
+        elif event.key == pygame.K_TAB:
+            self.move_mode = not self.move_mode
+        elif event.key in (pygame.K_MINUS, pygame.K_KP_MINUS):
+            self._set_zoom(-1)
+        elif event.key in (pygame.K_PLUS, pygame.K_EQUALS, pygame.K_KP_PLUS):
+            self._set_zoom(1)
 
     def _mouse_down(self, event: pygame.event.Event, dt: float) -> None:
-        if event.button not in (1, 2, 3) or self.stroke is not None:
+        if event.button not in (1, 2, 3) or self.stroke is not None or self.dragging:
             return
         pos = event.pos
+        if self.grid_area.collidepoint(pos) and event.button != 2 and self.moving_view:
+            self.dragging = True
+            return
         cell = self.cell_at(pos)
         if cell is not None:
             if event.button == 2:
@@ -389,6 +471,12 @@ class MapEditorState(Estado):
                 return
         if self.mode_button.collidepoint(pos):
             self._toggle_mode()
+            return
+        if self.place_button.collidepoint(pos) or self.move_button.collidepoint(pos):
+            self.move_mode = self.move_button.collidepoint(pos)
+            return
+        if self.zoom_out_button.collidepoint(pos) or self.zoom_in_button.collidepoint(pos):
+            self._set_zoom(1 if self.zoom_in_button.collidepoint(pos) else -1)
             return
         for index, rect in enumerate(self.tool_rects):
             if rect.collidepoint(pos):
