@@ -2,5 +2,6 @@ from game.entities.plataforma import Plataforma
 
 
 class PlataformaInicial(Plataforma):
-    def __init__(self, x: float, y: float, width: int) -> None:
-        super().__init__(x, y, width, player_mask=15, shared=True)
+    """Onde a bola começa (código -1, no máximo uma por mapa)."""
+
+    inicial = True

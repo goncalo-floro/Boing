@@ -13,11 +13,7 @@ from game.constantes import (
 )
 from game.entities.bola import Bola
 from game.entities.estados_bola import Diving
-from game.entities.laser import Laser
-from game.entities.plataforma_movivel import PlataformaMovivel
 from game.entities.plataforma import Plataforma
-from game.entities.plataforma_inversa import PlataformaInversa
-from game.entities.plataforma_saltitante import PlataformaSaltitante
 from game.entities.plataforma_vitoria import PlataformaVitoria
 
 if TYPE_CHECKING:
@@ -53,7 +49,8 @@ def desenhar_plataforma(
     camera_y: float,
     camera_x: float = 0.0,
 ) -> None:
-    if platform.destroyed:
+    # Partida, ou só de outros jogadores (as não partíveis existem para todos).
+    if platform.destroyed or not platform.player_mask & 1:
         return
 
     platform_rect = pygame.Rect(
@@ -62,25 +59,8 @@ def desenhar_plataforma(
         platform.width,
         platform.height,
     )
-    if isinstance(platform, Laser):
-        sprite = "laser"
-    elif isinstance(platform, PlataformaVitoria):
-        sprite = "victory"
-    elif isinstance(platform, PlataformaSaltitante):
-        sprite = "jumper"
-    elif isinstance(platform, PlataformaInversa):
-        sprite = "inverse"
-    elif isinstance(platform, PlataformaMovivel):
-        sprite = "moving"
-    elif platform.shared:
-        # Partilhadas (inclui a inicial) nunca se partem.
-        sprite = "unbreakable"
-    elif platform.player_mask & 1:
-        sprite = "default"
-    else:
-        return
-
-    screen.blit(_sprite_plataforma(sprite, platform_rect.size), platform_rect)
+    sprite = _sprite_plataforma(platform.sprite, platform_rect.size)
+    screen.blit(sprite, platform_rect)
 
 
 _seta_vitoria: pygame.Surface | None = None

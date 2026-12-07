@@ -6,6 +6,8 @@ from game.entities.plataforma import Plataforma
 
 
 class PlataformaMovivel(Plataforma):
+    sprite = "moving"
+
     def __init__(
         self,
         caminho: Sequence[tuple[float, float]],
@@ -25,7 +27,7 @@ class PlataformaMovivel(Plataforma):
         self.alvo = self.indice + self.direcao
         self.speed = speed
         x, y = self.caminho[self.indice]
-        super().__init__(x, y, width, player_mask=15, shared=True)
+        super().__init__(x, y, width)
 
     def update(self, dt: float) -> None:
         self.previous_x = self.x

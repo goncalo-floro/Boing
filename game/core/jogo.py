@@ -20,12 +20,6 @@ from game.core.estados_partida import Countdown, EstadoPartida, Ganhou, Running
 from game.core.colisao import alcance_vertical, circulo_intersecta_retangulo
 from game.core.mapa import carregar_dados_mapa, ler_mapa
 from game.entities.bola import Bola
-from game.entities.laser import Laser
-from game.entities.plataforma_movivel import PlataformaMovivel
-from game.entities.plataforma_inicial import PlataformaInicial
-from game.entities.plataforma_inversa import PlataformaInversa
-from game.entities.plataforma_saltitante import PlataformaSaltitante
-from game.entities.plataforma_vitoria import PlataformaVitoria
 
 
 class Jogo:
@@ -50,18 +44,13 @@ class Jogo:
             margem_plataforma=MAP_PLATFORM_INSET,
         )
         plataformas_definidas = [
-            platform
-            for platform in self.platforms
-            if isinstance(platform, PlataformaInicial)
+            platform for platform in self.platforms if platform.inicial
         ]
         if len(plataformas_definidas) > 1:
             raise ValueError("O mapa só pode ter uma plataforma inicial (-1).")
 
         plataformas_iniciais = plataformas_definidas or [
-            platform
-            for platform in self.platforms
-            if platform.shared
-            and not isinstance(platform, (Laser, PlataformaVitoria))
+            platform for platform in self.platforms if platform.pode_comecar
         ]
         if not plataformas_iniciais:
             raise ValueError("O mapa não tem uma plataforma comum para iniciar.")
@@ -97,14 +86,17 @@ class Jogo:
     def running(self) -> bool:
         return isinstance(self.estado, Running)
 
+    def ganhar(self) -> None:
+        """Chamado pela plataforma de vitória quando a bola aterra nela."""
+        self.change_state(Ganhou())
+
     def update(self, dt: float) -> None:
         self.estado.update(self, dt)
 
     def simular(self, dt: float) -> None:
         """Um passo de física e colisões (só corre no estado Running)."""
         for platform in self.platforms:
-            if isinstance(platform, PlataformaMovivel):
-                platform.update(dt)
+            platform.update(dt)
 
         self.ball.x = max(
             self.ball.radius,
@@ -120,10 +112,10 @@ class Jogo:
         active_platforms = tuple(
             platform for platform in self.platforms if not platform.destroyed
         )
-        hit_inverted_underside = False
+        hit_underside = False
         if self.ball.velocity_y < 0:
             for platform in active_platforms:
-                if not isinstance(platform, PlataformaInversa):
+                if not platform.colide_por_baixo:
                     continue
                 if not platform.player_mask & 1:
                     continue
@@ -140,14 +132,15 @@ class Jogo:
                     old_y - reach >= platform.previous_y + platform.height
                     and new_y - reach <= platform.y + platform.height
                 ):
-                    self.ball.y = platform.y + platform.height + reach
-                    self.ball.velocity_y = abs(self.ball.velocity_y)
-                    hit_inverted_underside = True
+                    platform.ao_bater_por_baixo(
+                        self.ball, self, platform.y + platform.height + reach
+                    )
+                    hit_underside = True
                     break
 
-        if self.ball.velocity_y > 0 and not hit_inverted_underside:
+        if self.ball.velocity_y > 0 and not hit_underside:
             for platform in active_platforms:
-                if isinstance(platform, (Laser, PlataformaInversa)):
+                if not platform.colide_por_cima:
                     continue
                 if not platform.player_mask & 1:
                     continue
@@ -162,24 +155,14 @@ class Jogo:
                 if reach is None:
                     continue
                 if old_y + reach <= platform.previous_y and new_y + reach >= platform.y:
-                    if not platform.shared:
-                        platform.player_mask &= ~1
-                        platform.destroyed = platform.player_mask == 0
-                        if self.ball.pierce():
-                            continue
-                    self.ball.y = platform.y - reach
-                    if isinstance(platform, PlataformaVitoria):
-                        self.change_state(Ganhou())
-                        return
-                    jump_multiplier = (
-                        1.5 if isinstance(platform, PlataformaSaltitante) else 1.0
-                    )
-                    self.ball.land(jump_multiplier)
+                    if not platform.ao_aterrar(self.ball, self, platform.y - reach):
+                        continue  # atravessou-a (dive): pode cair na seguinte
+                    if self.won:
+                        return  # aterrou na vitória: o jogo acabou
                     break
 
-        if any(
-            isinstance(platform, Laser)
-            and circulo_intersecta_retangulo(
+        for platform in active_platforms:
+            if circulo_intersecta_retangulo(
                 self.ball.x,
                 self.ball.y,
                 radius,
@@ -187,10 +170,8 @@ class Jogo:
                 platform.y,
                 platform.width,
                 platform.height,
-            )
-            for platform in active_platforms
-        ):
-            self.ball.dead = True
+            ):
+                platform.ao_tocar(self.ball, self)
 
         ball_screen_y = self.ball.y - self.camera_y
         if ball_screen_y < CAMERA_TOP_THRESHOLD:
