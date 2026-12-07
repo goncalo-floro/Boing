@@ -547,6 +547,7 @@ def desenhar_lobby_principal(
     font: pygame.font.Font,
     online_button: pygame.Rect,
     local_button: pygame.Rect,
+    map_editor_button: pygame.Rect,
     error_message: str | None,
     coins: int = 0,
 ) -> None:
@@ -561,6 +562,7 @@ def desenhar_lobby_principal(
     for button, label in (
         (online_button, "Online Mode"),
         (local_button, "Local Mode"),
+        (map_editor_button, "Map Editor"),
     ):
         color = (
             (83, 210, 153)
@@ -571,8 +573,10 @@ def desenhar_lobby_principal(
         text = font.render(label, True, white)
         screen.blit(text, text.get_rect(center=button.center))
 
-    hint = font.render("Online: O or 1  |  Local: L or 2", True, (150, 155, 175))
-    screen.blit(hint, hint.get_rect(center=(center_x, local_button.bottom + 45)))
+    hint = font.render(
+        "Online: O or 1  |  Local: L or 2  |  Editor: E or 3", True, (150, 155, 175)
+    )
+    screen.blit(hint, hint.get_rect(center=(center_x, map_editor_button.bottom + 35)))
 
     if error_message:
         error = font.render(error_message[:90], True, (255, 130, 130))

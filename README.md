@@ -63,6 +63,37 @@ Cada sala tem até 4 jogadores e joga-se independentemente das outras.
 - O código nunca é enviado pela rede, só um hash dele. Como não há servidor,
   isto evita que o código ande à vista, mas não é segurança a sério.
 
+## Editor de mapas
+
+No menu principal, **Map Editor** (`E` ou `3`) abre a lista dos projetos de
+mapas deste computador. Cada projeto fica em `map_projects/<nome>.csv` (pasta
+fora do git), no mesmo formato dos mapas, e só passa para `maps/` quando é
+exportado. **New project** (`N`) pede o nome e o modo (competitivo ou coop).
+
+No editor:
+
+- **Vistas P1-P4** (no topo, ou teclas `1`-`4`): o mapa como cada jogador o
+  vê. Só as plataformas de jogador mudam entre vistas; as de outros jogadores
+  aparecem só com o contorno. Os quadradinhos por baixo de cada plataforma de
+  jogador mostram a que jogadores pertence.
+- **Mode** (ou `M`): alterna entre competitivo e coop.
+- **Platforms**: o que se pinta. Na **Player platform** escolhem-se os
+  jogadores em **Players** (P1-P4); todas as outras são automaticamente de
+  todos os jogadores. **Start** só pode existir uma: pôr outra tira a antiga.
+- Botão esquerdo pinta (dá para arrastar), direito apaga e o do meio copia a
+  casa para a ferramenta. Roda do rato / setas fazem scroll (`Shift` + roda na
+  horizontal). **Columns**/**Rows** mudam o tamanho (as linhas entram e saem
+  no topo). `Ctrl` + `Z` desfaz.
+- A barra de baixo mostra se o mapa cumpre as regras: as mesmas que o jogo
+  verifica ao abrir um mapa (caminhos móveis retos com 2+ casas, no máximo
+  uma plataforma inicial, haver onde começar) e ainda ter pelo menos uma
+  plataforma de vitória. Caminhos inválidos ficam a vermelho.
+- **Save** (`Ctrl` + `S`) guarda o projeto; sair (**Back**/`Esc`) também
+  guarda. **Export** (`Ctrl` + `E`) só funciona com as regras cumpridas e
+  escreve `maps/<nome>.csv`: daí em diante joga-se no **Modo local** ou numa
+  sala online. Se já existir um mapa diferente com esse nome, pede para
+  carregar Export outra vez antes de o substituir.
+
 ## Dev tools
 
 No **Modo local**, durante a partida, carrega em `Ctrl` + `Shift` + `G` para mostrar ou esconder
