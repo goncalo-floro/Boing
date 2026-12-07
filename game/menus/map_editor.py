@@ -242,6 +242,7 @@ class MapEditorState(Estado):
         self._problemas = None
         self.dirty = True
         self.confirm_export = False
+        self.leave_unsaved = False
 
     def _say(self, text: str, color: tuple[int, int, int] = OK_COLOR) -> None:
         self.message = (text, color, MESSAGE_SECONDS)
@@ -339,17 +340,16 @@ class MapEditorState(Estado):
         except (OSError, ValueError) as error:
             self._say(f"Could not export: {error}", ERROR_COLOR)
             return
-        self._save()
         self._say(f"Exported to maps/{self.projeto.nome}.csv - play it in Local/Online mode")
 
     def _leave(self, dt: float) -> None:
-        # Sai sempre a guardar; se não der, avisa e só sai sem guardar à segunda.
-        if self._save() or self.leave_unsaved:
+        # Não guarda sozinho: com alterações por guardar avisa, e só sai
+        # (perdendo-as) se carregar Back outra vez.
+        if not self.dirty or self.leave_unsaved:
             self.engine.input_handler.execute("back_to_projects", dt)
             return
         self.leave_unsaved = True
-        text, color, left = self.message
-        self.message = (f"{text} - Back again leaves without saving", color, left)
+        self._say("Unsaved changes! Back again to leave without saving", ERROR_COLOR)
 
     # --- Ciclo --------------------------------------------------------------
 

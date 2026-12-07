@@ -24,6 +24,11 @@ from game.core.mapa import (
 )
 
 MODES = ("competition", "coop")
+# Códigos que só podem aparecer uma vez no mapa (e são obrigatórios).
+UNICAS = {
+    START_PLATFORM_CODE: "inicial (Start, -1)",
+    VICTORY_CODE: "de vitória (Victory, 17)",
+}
 ALL_PLAYERS = 15  # máscara com os 4 jogadores
 
 
@@ -107,11 +112,11 @@ class ProjetoMapa:
         """Põe um código numa casa; devolve True se alguma coisa mudou."""
         if self.celulas[linha][coluna] == codigo:
             return False
-        if codigo == START_PLATFORM_CODE:
-            # Só pode haver uma plataforma inicial: a nova substitui a antiga.
+        if codigo in UNICAS:
+            # Só pode haver uma inicial e uma de vitória: a nova substitui a antiga.
             for celulas in self.celulas:
                 for c, valor in enumerate(celulas):
-                    if valor == START_PLATFORM_CODE:
+                    if valor == codigo:
                         celulas[c] = 0
         self.celulas[linha][coluna] = codigo
         return True
@@ -142,7 +147,8 @@ class ProjetoMapa:
     # --- Regras -------------------------------------------------------------
 
     def problemas(self) -> Problemas:
-        """As mesmas regras que o jogo aplica ao carregar um mapa, mais a saída."""
+        """As mesmas regras que o jogo aplica ao carregar um mapa, e ainda
+        exatamente uma plataforma inicial e uma de vitória."""""
         problemas = Problemas()
 
         moveis = [
@@ -158,23 +164,19 @@ class ProjetoMapa:
                 if erro not in problemas.mensagens:
                     problemas.mensagens.append(erro)
 
-        inicios = [
-            (linha, coluna)
-            for linha, celulas in enumerate(self.celulas)
-            for coluna, codigo in enumerate(celulas)
-            if codigo == START_PLATFORM_CODE
-        ]
-        if len(inicios) > 1:
-            problemas.casas.update(inicios)
-        if not inicios:
-            problemas.mensagens.append(
-                "O mapa precisa de uma plataforma inicial (Start, -1)."
-            )
-
-        if not any(VICTORY_CODE in linha for linha in self.celulas):
-            problemas.mensagens.append(
-                "O mapa precisa de pelo menos uma plataforma de vitória."
-            )
+        # Exatamente uma plataforma inicial e uma de vitória.
+        for codigo_unico, nome in UNICAS.items():
+            casas = [
+                (linha, coluna)
+                for linha, celulas in enumerate(self.celulas)
+                for coluna, codigo in enumerate(celulas)
+                if codigo == codigo_unico
+            ]
+            if not casas:
+                problemas.mensagens.append(f"O mapa precisa de uma plataforma {nome}.")
+            elif len(casas) > 1:
+                problemas.casas.update(casas)
+                problemas.mensagens.append(f"O mapa só pode ter uma plataforma {nome}.")
 
         if not problemas.casas:
             # Os caminhos estão bons: o resto é o que o jogo verifica ao abrir.
@@ -189,10 +191,6 @@ class ProjetoMapa:
                 plataforma_de_inicio(plataformas)
             except ValueError as erro:
                 problemas.mensagens.insert(0, str(erro))
-        elif len(inicios) > 1:
-            problemas.mensagens.append(
-                "O mapa só pode ter uma plataforma inicial (-1)."
-            )
         return problemas
 
     # --- Ficheiros ----------------------------------------------------------

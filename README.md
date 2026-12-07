@@ -79,7 +79,8 @@ No editor:
 - **Mode** (ou `M`): alterna entre competitivo e coop.
 - **Platforms**: o que se pinta. Na **Player platform** escolhem-se os
   jogadores em **Players** (P1-P4); todas as outras são automaticamente de
-  todos os jogadores. **Start** só pode existir uma: pôr outra tira a antiga.
+  todos os jogadores. **Start** e **Victory** só podem existir uma de cada:
+  pôr outra tira a antiga.
 - Dois modos (no topo, ou `Tab` para trocar):
   - **Place**: o botão esquerdo pinta (dá para arrastar), o direito apaga e o
     do meio copia a casa para a ferramenta;
@@ -92,8 +93,8 @@ No editor:
   `Ctrl` + `Z` desfaz.
 - A barra de baixo mostra se o mapa cumpre as regras: as mesmas que o jogo
   verifica ao abrir um mapa (caminhos móveis retos com 2+ casas, no máximo
-  uma plataforma inicial) e ainda ter obrigatoriamente uma plataforma
-  inicial (**Start**) e pelo menos uma plataforma de vitória. Caminhos inválidos ficam a vermelho.
+  uma plataforma inicial) e ainda ter exatamente uma plataforma inicial
+  (**Start**) e uma de vitória (**Victory**). Caminhos inválidos ficam a vermelho.
 - **Save** (`Ctrl` + `S`) guarda o projeto; sair (**Back**/`Esc`) também
   guarda. **Export** (`Ctrl` + `E`) só funciona com as regras cumpridas e
   escreve `maps/<nome>.csv`: daí em diante joga-se no **Modo local** ou numa
