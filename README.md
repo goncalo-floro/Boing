@@ -95,8 +95,10 @@ No editor:
   verifica ao abrir um mapa (caminhos móveis retos com 2+ casas, no máximo
   uma plataforma inicial) e ainda ter exatamente uma plataforma inicial
   (**Start**) e uma de vitória (**Victory**). Caminhos inválidos ficam a vermelho.
-- **Save** (`Ctrl` + `S`) guarda o projeto; sair (**Back**/`Esc`) também
-  guarda. **Export** (`Ctrl` + `E`) só funciona com as regras cumpridas e
+- **Save** (`Ctrl` + `S`) guarda o projeto; nada é guardado sozinho (o `*` ao
+  lado do nome indica alterações por guardar). Sair (**Back**/`Esc`) com
+  alterações por guardar avisa primeiro; carregar outra vez sai sem guardar.
+  Exportar também não guarda o projeto. **Export** (`Ctrl` + `E`) só funciona com as regras cumpridas e
   escreve `maps/<nome>.csv`: daí em diante joga-se no **Modo local** ou numa
   sala online. Se já existir um mapa diferente com esse nome, pede para
   carregar Export outra vez antes de o substituir.

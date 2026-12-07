@@ -98,7 +98,7 @@ class MapEditorState(Estado):
         )
 
     def exit(self) -> None:
-        pygame.mouse.set_cursor(pygame.SYSTEM_CURSOR_ARROW)
+        _set_cursor(pygame.SYSTEM_CURSOR_ARROW)
 
     # --- Layout -------------------------------------------------------------
 
@@ -357,7 +357,6 @@ class MapEditorState(Estado):
         engine = self.engine
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
-                self._save()
                 engine.input_handler.execute("quit", dt)
             elif event.type == pygame.KEYDOWN:
                 self._key(event, dt)
@@ -414,7 +413,7 @@ class MapEditorState(Estado):
         )
         if cursor != self._cursor:
             self._cursor = cursor
-            pygame.mouse.set_cursor(cursor)
+            _set_cursor(cursor)
 
         if self.message is not None:
             text, color, left = self.message
@@ -515,6 +514,14 @@ class MapEditorState(Estado):
     def draw(self) -> None:
         engine = self.engine
         desenhar_editor(engine.screen, engine.font, engine.debug_font, self)
+
+
+def _set_cursor(cursor: int) -> None:
+    # Sem janela a sério (ex.: testes com o driver "dummy") não há cursor.
+    try:
+        pygame.mouse.set_cursor(cursor)
+    except pygame.error:
+        pass
 
 
 def _cells_between(
