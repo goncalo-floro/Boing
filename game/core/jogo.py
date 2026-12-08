@@ -18,11 +18,10 @@ from game.constantes import (
 )
 from game.core.estados_partida import Countdown, EstadoPartida, Ganhou, Running
 from game.core.colisao import alcance_vertical, circulo_intersecta_retangulo
-from game.core.mapa import carregar_dados_mapa, ler_mapa
+from game.core.mapa import carregar_dados_mapa, ler_mapa, plataforma_de_inicio
 from game.entities.bola import Bola
 from game.entities.laser import Laser
 from game.entities.plataforma_movivel import PlataformaMovivel
-from game.entities.plataforma_inicial import PlataformaInicial
 from game.entities.plataforma_inversa import PlataformaInversa
 from game.entities.plataforma_saltitante import PlataformaSaltitante
 from game.entities.plataforma_vitoria import PlataformaVitoria
@@ -49,24 +48,7 @@ class Jogo:
             deslocamento_y=MAP_OFFSET_Y,
             margem_plataforma=MAP_PLATFORM_INSET,
         )
-        plataformas_definidas = [
-            platform
-            for platform in self.platforms
-            if isinstance(platform, PlataformaInicial)
-        ]
-        if len(plataformas_definidas) > 1:
-            raise ValueError("O mapa só pode ter uma plataforma inicial (-1).")
-
-        plataformas_iniciais = plataformas_definidas or [
-            platform
-            for platform in self.platforms
-            if platform.shared
-            and not isinstance(platform, (Laser, PlataformaVitoria))
-        ]
-        if not plataformas_iniciais:
-            raise ValueError("O mapa não tem uma plataforma comum para iniciar.")
-
-        plataforma_inicial = max(plataformas_iniciais, key=lambda platform: platform.y)
+        plataforma_inicial = plataforma_de_inicio(self.platforms)
         self.ball = Bola(
             plataforma_inicial.x + plataforma_inicial.width / 2,
             plataforma_inicial.y - BALL_RADIUS,

@@ -55,6 +55,8 @@ class EnginePygame:
         self.online_button.center = (WORLD_WIDTH // 2, 290)
         self.local_button = pygame.Rect(0, 0, 250, 58)
         self.local_button.center = (WORLD_WIDTH // 2, 370)
+        self.map_editor_button = pygame.Rect(0, 0, 250, 58)
+        self.map_editor_button.center = (WORLD_WIDTH // 2, 450)
         self.start_button = pygame.Rect(0, 0, 200, 56)
         self.start_button.center = (WORLD_WIDTH // 2, 345)
         self.online_back_button = pygame.Rect(0, 0, 200, 56)

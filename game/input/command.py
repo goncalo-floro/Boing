@@ -279,3 +279,36 @@ class ReturnToOnlineMode(Command):
         from game.menus.online_mode import OnlineModeState
 
         self.receiver.change_state(OnlineModeState(self.receiver))
+
+
+class OpenMapProjects(Command):
+    # Menu principal -> lista de projetos do editor de mapas.
+    def __init__(self, receiver):
+        self.receiver = receiver
+
+    def execute(self, dt):
+        from game.menus.map_projects import MapProjectsState
+
+        self.receiver.change_state(MapProjectsState(self.receiver))
+
+
+class NewMapProject(Command):
+    def __init__(self, receiver):
+        self.receiver = receiver
+
+    def execute(self, dt):
+        from game.menus.new_project import NewProjectState
+
+        self.receiver.change_state(NewProjectState(self.receiver))
+
+
+class OpenMapEditor(Command):
+    # Leva o projeto a abrir, por isso é criado no momento (como JoinRoom).
+    def __init__(self, receiver, projeto):
+        self.receiver = receiver
+        self.projeto = projeto
+
+    def execute(self, dt):
+        from game.menus.map_editor import MapEditorState
+
+        self.receiver.change_state(MapEditorState(self.receiver, self.projeto))
