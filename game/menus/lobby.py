@@ -22,9 +22,9 @@ class LobbyState(Estado):
             },
         )
 
-    def update(self, dt: float) -> None:
+    def update(self, dt: float, eventos: list[pygame.event.Event]) -> None:
         engine = self.engine
-        for event in pygame.event.get():
+        for event in eventos:
             if event.type == pygame.QUIT:
                 engine.input_handler.execute("quit", dt)
             elif event.type == pygame.KEYDOWN:

@@ -19,6 +19,7 @@ from game.entities.plataforma import Plataforma
 from game.entities.plataforma_inversa import PlataformaInversa
 from game.entities.plataforma_saltitante import PlataformaSaltitante
 from game.entities.plataforma_vitoria import PlataformaVitoria
+from game.rendering.janela import rato
 
 if TYPE_CHECKING:
     from game.rede import Sala
@@ -241,7 +242,7 @@ def desenhar_pausa(
     ):
         color = (
             (83, 210, 153)
-            if button.collidepoint(pygame.mouse.get_pos())
+            if button.collidepoint(rato())
             else (60, 110, 150)
         )
         pygame.draw.rect(screen, color, button, border_radius=10)
@@ -357,7 +358,7 @@ def desenhar_lobby_online(
     enabled = can_start
     if not enabled:
         color = (80, 85, 100)
-    elif button.collidepoint(pygame.mouse.get_pos()):
+    elif button.collidepoint(rato()):
         color = (83, 210, 153)
     else:
         color = (60, 150, 110)
@@ -376,7 +377,7 @@ def desenhar_lobby_online(
 
     back_color = (
         (83, 210, 153)
-        if back_button.collidepoint(pygame.mouse.get_pos())
+        if back_button.collidepoint(rato())
         else (60, 75, 100)
     )
     pygame.draw.rect(screen, back_color, back_button, border_radius=10)
@@ -405,7 +406,7 @@ def desenhar_lista_salas(
     center_x = screen.get_width() // 2
     white = (240, 243, 250)
     grey = (150, 155, 175)
-    mouse = pygame.mouse.get_pos()
+    mouse = rato()
 
     title = font.render("Online Mode - Rooms", True, white)
     screen.blit(title, title.get_rect(center=(center_x, 80)))
@@ -468,7 +469,7 @@ def desenhar_formulario(
     center_x = screen.get_width() // 2
     white = (240, 243, 250)
     grey = (150, 155, 175)
-    mouse = pygame.mouse.get_pos()
+    mouse = rato()
 
     heading = font.render(title, True, white)
     screen.blit(heading, heading.get_rect(center=(center_x, 100)))
@@ -566,7 +567,7 @@ def desenhar_lobby_principal(
     ):
         color = (
             (83, 210, 153)
-            if button.collidepoint(pygame.mouse.get_pos())
+            if button.collidepoint(rato())
             else (60, 110, 150)
         )
         pygame.draw.rect(screen, color, button, border_radius=10)
@@ -607,7 +608,7 @@ def draw_local_result(
     ):
         color = (
             (83, 210, 153)
-            if button.collidepoint(pygame.mouse.get_pos())
+            if button.collidepoint(rato())
             else (60, 110, 150)
         )
         pygame.draw.rect(screen, color, button, border_radius=10)
@@ -656,7 +657,7 @@ def desenhar_scoreboard(
     ):
         button_color = (
             (83, 210, 153)
-            if button.collidepoint(pygame.mouse.get_pos())
+            if button.collidepoint(rato())
             else (60, 110, 150)
         )
         pygame.draw.rect(screen, button_color, button, border_radius=10)

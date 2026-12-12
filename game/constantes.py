@@ -6,9 +6,8 @@ import pygame
 # Pasta do projeto, de onde saem todos os caminhos.
 ROOT_DIR = Path(__file__).resolve().parents[1]
 
-# Tamanho da janela e velocidade do ciclo do jogo.
-WORLD_WIDTH = 800
-WORLD_HEIGHT = 600
+WORLD_WIDTH = 1024
+WORLD_HEIGHT = 576
 FPS = 60
 
 # Teclas e comando de cada jogador.

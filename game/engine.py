@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import pygame
@@ -11,7 +12,6 @@ from game.constantes import (
     PLAYER_COLORS,
     PLAYER_DIVE_KEYS,
     PLAYER_KEYS,
-    WORLD_HEIGHT,
     WORLD_WIDTH,
 )
 from game.core.jogo import Jogo
@@ -22,6 +22,7 @@ from game.menus.lobby import LobbyState
 from game.menus.room_list import RoomListState
 from game.rede import Rede
 from game.rendering.debug import desenhar_debug
+from game.rendering.janela import Janela
 from game.rendering.desenho import (
     desenhar_bola,
     desenhar_contagem,
@@ -35,9 +36,11 @@ from game.rendering.desenho import (
 
 class EnginePygame:
     def __init__(self) -> None:
+        os.environ["SDL_WINDOWS_DPI_AWARENESS"] = "permonitorv2"
         pygame.init()
-        self.screen = pygame.display.set_mode((WORLD_WIDTH, WORLD_HEIGHT))
         pygame.display.set_caption("Bola Saltitante")
+        self.janela = Janela()
+        self.screen = self.janela.ecra
         self.clock = pygame.time.Clock()
         self.font = pygame.font.Font(None, 32)
         self.big_font = pygame.font.Font(None, 110)
@@ -88,6 +91,13 @@ class EnginePygame:
         self.pause_quit_button.center = (WORLD_WIDTH // 2, 410)
         self.states: list[Estado] = []
         self.change_state(LobbyState(self))
+
+    def _ler_eventos(self) -> list[pygame.event.Event]:
+        """Lê a fila do pygame uma vez por frame, com o rato já em coordenadas do jogo."""
+        eventos = pygame.event.get()
+        for event in eventos:
+            self.janela.converter_evento(event)
+        return eventos
 
     @property
     def state(self) -> Estado:
@@ -143,9 +153,9 @@ class EnginePygame:
             dt = min(self.frame_ms / 1000, 0.033)
             if self.rede is not None:
                 self.rede.update()
-            self.state.update(dt)
+            self.state.update(dt, self._ler_eventos())
             self.state.draw()
-            pygame.display.flip()
+            self.janela.apresentar()
 
         if self.rede is not None:
             self.rede.close()
@@ -158,9 +168,9 @@ class EnginePygame:
             if controller.is_controller(i)
         ]
 
-    def _process_events(self, dt: float) -> None:
+    def _process_events(self, dt: float, eventos: list[pygame.event.Event]) -> None:
         state_at_start = self.state
-        for event in pygame.event.get():
+        for event in eventos:
             if event.type == pygame.QUIT:
                 self.input_handler.execute("quit", dt)
             elif event.type == pygame.KEYDOWN:

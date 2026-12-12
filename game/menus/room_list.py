@@ -80,12 +80,12 @@ class RoomListState(Estado):
         self.refreshed_at = time.perf_counter()
         self.next_refresh = self.refreshed_at + REFRESH_INTERVAL
 
-    def update(self, dt: float) -> None:
+    def update(self, dt: float, eventos: list[pygame.event.Event]) -> None:
         engine = self.engine
         if time.perf_counter() >= self.next_refresh:
             engine.input_handler.execute("refresh_rooms", dt)
 
-        for event in pygame.event.get():
+        for event in eventos:
             if event.type == pygame.QUIT:
                 engine.input_handler.execute("quit", dt)
             elif event.type == pygame.KEYDOWN:

@@ -14,7 +14,8 @@ class Estado:
     def resume(self) -> None:
         pass
 
-    def update(self, dt: float) -> None:
+    def update(self, dt: float, eventos: list) -> None:
+        """Avança o estado; `eventos` são os eventos do frame, lidos pelo motor."""
         raise NotImplementedError("Subclasses must implement this method.")
 
     def draw(self) -> None:

@@ -26,6 +26,7 @@ from game.input.command import OpenMapProjects
 from game.input.input_handler import InputHandler
 from game.menus.estado import Estado
 from game.rendering.editor import desenhar_editor
+from game.rendering.janela import rato
 
 
 @dataclass(frozen=True)
@@ -353,9 +354,9 @@ class MapEditorState(Estado):
 
     # --- Ciclo --------------------------------------------------------------
 
-    def update(self, dt: float) -> None:
+    def update(self, dt: float, eventos: list[pygame.event.Event]) -> None:
         engine = self.engine
-        for event in pygame.event.get():
+        for event in eventos:
             if event.type == pygame.QUIT:
                 engine.input_handler.execute("quit", dt)
             elif event.type == pygame.KEYDOWN:
@@ -381,7 +382,7 @@ class MapEditorState(Estado):
                 else:
                     self.last_cell = None
             elif event.type == pygame.MOUSEWHEEL:
-                mouse = pygame.mouse.get_pos()
+                mouse = rato()
                 if pygame.key.get_mods() & pygame.KMOD_CTRL:
                     self._set_zoom(1 if event.y > 0 else -1, mouse)
                 elif self.grid_area.collidepoint(mouse):
@@ -405,7 +406,7 @@ class MapEditorState(Estado):
             self._clamp_scroll()
 
         # Cursor de "mover" por cima do mapa no modo Move.
-        over_grid = self.grid_area.collidepoint(pygame.mouse.get_pos())
+        over_grid = self.grid_area.collidepoint(rato())
         cursor = (
             pygame.SYSTEM_CURSOR_SIZEALL
             if self.moving_view and over_grid
