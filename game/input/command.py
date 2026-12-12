@@ -292,6 +292,17 @@ class OpenMapProjects(Command):
         self.receiver.change_state(MapProjectsState(self.receiver))
 
 
+class OpenControls(Command):
+    # Menu principal -> ecrã para mudar as teclas de cada jogador.
+    def __init__(self, receiver):
+        self.receiver = receiver
+
+    def execute(self, dt):
+        from game.menus.controls import ControlsState
+
+        self.receiver.change_state(ControlsState(self.receiver))
+
+
 class NewMapProject(Command):
     def __init__(self, receiver):
         self.receiver = receiver

@@ -108,11 +108,6 @@ class RoomListState(Estado):
                     for index, rect in enumerate(self.room_rects):
                         if rect.collidepoint(event.pos):
                             self._join(index, dt)
-            elif event.type in (
-                pygame.CONTROLLERDEVICEADDED,
-                pygame.CONTROLLERDEVICEREMOVED,
-            ):
-                engine._refresh_controllers()
             if engine.state is not self:
                 return
 

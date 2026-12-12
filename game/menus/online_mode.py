@@ -54,11 +54,6 @@ class OnlineModeState(Estado):
                     engine.input_handler.execute("back_to_rooms", dt)
                 else:
                     engine.input_handler.execute("start_online", dt)
-            elif event.type in (
-                pygame.CONTROLLERDEVICEADDED,
-                pygame.CONTROLLERDEVICEREMOVED,
-            ):
-                engine._refresh_controllers()
             if engine.state is not self:
                 return
 
