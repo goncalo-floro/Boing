@@ -32,8 +32,8 @@ class PauseState(Estado):
             (engine.pause_quit_button, "quit"),
         )
 
-    def update(self, dt: float) -> None:
-        for event in pygame.event.get():
+    def update(self, dt: float, eventos: list[pygame.event.Event]) -> None:
+        for event in eventos:
             if event.type == pygame.QUIT:
                 self.input_handler.execute("quit", dt)
             elif event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:

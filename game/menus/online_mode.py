@@ -23,9 +23,9 @@ class OnlineModeState(Estado):
             },
         )
 
-    def update(self, dt: float) -> None:
+    def update(self, dt: float, eventos: list[pygame.event.Event]) -> None:
         engine = self.engine
-        for event in pygame.event.get():
+        for event in eventos:
             if event.type == pygame.QUIT:
                 engine.input_handler.execute("quit", dt)
             elif event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
@@ -54,11 +54,6 @@ class OnlineModeState(Estado):
                     engine.input_handler.execute("back_to_rooms", dt)
                 else:
                     engine.input_handler.execute("start_online", dt)
-            elif event.type in (
-                pygame.CONTROLLERDEVICEADDED,
-                pygame.CONTROLLERDEVICEREMOVED,
-            ):
-                engine._refresh_controllers()
             if engine.state is not self:
                 return
 

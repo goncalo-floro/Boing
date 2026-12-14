@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import pygame
@@ -9,11 +10,9 @@ from game.constantes import (
     DEFAULT_MAP_PATH,
     FPS,
     PLAYER_COLORS,
-    PLAYER_DIVE_KEYS,
-    PLAYER_KEYS,
-    WORLD_HEIGHT,
     WORLD_WIDTH,
 )
+from game.core.controlos import Controlos
 from game.core.jogo import Jogo
 from game.input.input_handler import InputHandler
 from game.menus.estado import Estado
@@ -22,6 +21,7 @@ from game.menus.lobby import LobbyState
 from game.menus.room_list import RoomListState
 from game.rede import Rede
 from game.rendering.debug import desenhar_debug
+from game.rendering.janela import Janela
 from game.rendering.desenho import (
     desenhar_bola,
     desenhar_contagem,
@@ -35,9 +35,11 @@ from game.rendering.desenho import (
 
 class EnginePygame:
     def __init__(self) -> None:
+        os.environ["SDL_WINDOWS_DPI_AWARENESS"] = "permonitorv2"
         pygame.init()
-        self.screen = pygame.display.set_mode((WORLD_WIDTH, WORLD_HEIGHT))
         pygame.display.set_caption("Bola Saltitante")
+        self.janela = Janela()
+        self.screen = self.janela.ecra
         self.clock = pygame.time.Clock()
         self.font = pygame.font.Font(None, 32)
         self.big_font = pygame.font.Font(None, 110)
@@ -46,17 +48,20 @@ class EnginePygame:
         self.frame_ms = 0.0
         controller.init()
         self.controllers: list[controller.Controller] = []
-        self._controller_dive_held: set[int] = set()
+        self.controller_players: dict[int, int] = {}
+        self.controlos = Controlos.carregar()
         self.running = True
         self.online = False
         self.rede: Rede | None = None
         self.map_path: str | Path = DEFAULT_MAP_PATH
         self.online_button = pygame.Rect(0, 0, 250, 58)
-        self.online_button.center = (WORLD_WIDTH // 2, 290)
+        self.online_button.center = (WORLD_WIDTH // 2, 240)
         self.local_button = pygame.Rect(0, 0, 250, 58)
-        self.local_button.center = (WORLD_WIDTH // 2, 370)
+        self.local_button.center = (WORLD_WIDTH // 2, 315)
         self.map_editor_button = pygame.Rect(0, 0, 250, 58)
-        self.map_editor_button.center = (WORLD_WIDTH // 2, 450)
+        self.map_editor_button.center = (WORLD_WIDTH // 2, 390)
+        self.controls_button = pygame.Rect(0, 0, 250, 58)
+        self.controls_button.center = (WORLD_WIDTH // 2, 465)
         self.start_button = pygame.Rect(0, 0, 200, 56)
         self.start_button.center = (WORLD_WIDTH // 2, 345)
         self.online_back_button = pygame.Rect(0, 0, 200, 56)
@@ -88,6 +93,15 @@ class EnginePygame:
         self.pause_quit_button.center = (WORLD_WIDTH // 2, 410)
         self.states: list[Estado] = []
         self.change_state(LobbyState(self))
+
+    def _ler_eventos(self) -> list[pygame.event.Event]:
+        """Lê a fila do pygame uma vez por frame, com o rato já em coordenadas do jogo."""
+        eventos = pygame.event.get()
+        for event in eventos:
+            self.janela.converter_evento(event)
+            if event.type in (pygame.CONTROLLERDEVICEADDED, pygame.CONTROLLERDEVICEREMOVED):
+                self._refresh_controllers()
+        return eventos
 
     @property
     def state(self) -> Estado:
@@ -143,9 +157,9 @@ class EnginePygame:
             dt = min(self.frame_ms / 1000, 0.033)
             if self.rede is not None:
                 self.rede.update()
-            self.state.update(dt)
+            self.state.update(dt, self._ler_eventos())
             self.state.draw()
-            pygame.display.flip()
+            self.janela.apresentar()
 
         if self.rede is not None:
             self.rede.close()
@@ -157,10 +171,15 @@ class EnginePygame:
             for i in range(controller.get_count())
             if controller.is_controller(i)
         ]
+        # Os eventos dos comandos trazem o instance_id; isto diz de que jogador é.
+        self.controller_players = {
+            pad.as_joystick().get_instance_id(): player
+            for player, pad in enumerate(self.controllers)
+        }
 
-    def _process_events(self, dt: float) -> None:
+    def _process_events(self, dt: float, eventos: list[pygame.event.Event]) -> None:
         state_at_start = self.state
-        for event in pygame.event.get():
+        for event in eventos:
             if event.type == pygame.QUIT:
                 self.input_handler.execute("quit", dt)
             elif event.type == pygame.KEYDOWN:
@@ -175,42 +194,32 @@ class EnginePygame:
                     self.debug = not self.debug
                 elif event.key == pygame.K_r:
                     self.input_handler.execute("restart", dt)
-                elif event.key in PLAYER_DIVE_KEYS and self.jogo.running:
-                    self.input_handler.execute(
-                        "dive", dt, PLAYER_DIVE_KEYS[event.key]
-                    )
+                elif self.jogo.running:
+                    player = self.controlos.jogador_do_dive(event.key)
+                    if player is not None:
+                        self.input_handler.execute("dive", dt, player)
             elif event.type == pygame.CONTROLLERBUTTONDOWN:
                 if event.button == pygame.CONTROLLER_BUTTON_START:
-                    
                     if self.jogo.ball.dead or self.jogo.won:
                         self.input_handler.execute("restart", dt)
                     else:
                         self.input_handler.execute("pause", dt)
-            elif event.type in (
-                pygame.CONTROLLERDEVICEADDED,
-                pygame.CONTROLLERDEVICEREMOVED,
-            ):
-                self._refresh_controllers()
+                elif event.button == pygame.CONTROLLER_BUTTON_A and self.jogo.running:
+                    player = self.controller_players.get(event.instance_id)
+                    if player is not None:
+                        self.input_handler.execute("dive", dt, player)
             if self.state is not state_at_start:
                 return  
 
     def _process_input(self, dt: float) -> None:
         keys = pygame.key.get_pressed()
-        for player, player_keys in enumerate(PLAYER_KEYS):
-            for key, action in player_keys.items():
-                if keys[key]:
+        for player, teclas in enumerate(self.controlos.teclas):
+            for action in ("left", "right"):
+                if keys[teclas[action]]:
                     self.input_handler.execute(action, dt, player)
 
     def _process_controllers(self, dt: float) -> None:
         for player, pad in enumerate(self.controllers):
-            dive_down = bool(pad.get_button(pygame.CONTROLLER_BUTTON_A))
-            if dive_down and player not in self._controller_dive_held:
-                self.input_handler.execute("dive", dt, player)
-            if dive_down:
-                self._controller_dive_held.add(player)
-            else:
-                self._controller_dive_held.discard(player)
-
             x = pad.get_axis(pygame.CONTROLLER_AXIS_LEFTX)
 
             if x < -CONTROLLER_DEADZONE or pad.get_button(

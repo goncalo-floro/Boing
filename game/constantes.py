@@ -6,25 +6,18 @@ import pygame
 # Pasta do projeto, de onde saem todos os caminhos.
 ROOT_DIR = Path(__file__).resolve().parents[1]
 
-# Tamanho da janela e velocidade do ciclo do jogo.
-WORLD_WIDTH = 800
-WORLD_HEIGHT = 600
+WORLD_WIDTH = 1024
+WORLD_HEIGHT = 576
 FPS = 60
 
-# Teclas e comando de cada jogador.
+# Teclas de cada jogador por omissão (mudam-se no menu Controls).
 PLAYER_KEYS = [
-    {pygame.K_a: "left", pygame.K_d: "right"},
-    {pygame.K_LEFT: "left", pygame.K_RIGHT: "right"},
-    {pygame.K_j: "left", pygame.K_l: "right"},
-    {pygame.K_KP4: "left", pygame.K_KP6: "right"},
+    {"left": pygame.K_a, "right": pygame.K_d, "dive": pygame.K_s},
+    {"left": pygame.K_LEFT, "right": pygame.K_RIGHT, "dive": pygame.K_DOWN},
+    {"left": pygame.K_j, "right": pygame.K_l, "dive": pygame.K_k},
+    {"left": pygame.K_KP4, "right": pygame.K_KP6, "dive": pygame.K_KP5},
 ]
-PLAYER_DIVE_KEYS = {
-    pygame.K_s: 0,
-    pygame.K_DOWN: 1,
-    pygame.K_k: 2,
-    pygame.K_KP5: 3,
-}
-CONTROLLER_DEADZONE = 16000
+CONTROLLER_DEADZONE = 8000
 
 # Jogadores: quantos, que cor e que velocidade.
 MIN_PLAYERS = 2
@@ -77,6 +70,7 @@ MAPS_DIR = ROOT_DIR / "maps"
 DEFAULT_MAP_PATH = MAPS_DIR / "default.csv"
 PROJECTS_DIR = ROOT_DIR / "map_projects"
 COINS_PATH = ROOT_DIR / "coins.json"
+CONTROLS_PATH = ROOT_DIR / "controls.json"
 SPRITES_DIR = ROOT_DIR / "sprites" / "final"
 
 # Moedas ganhas por lugar, contadas a partir do último.

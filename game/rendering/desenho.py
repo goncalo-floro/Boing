@@ -19,6 +19,7 @@ from game.entities.plataforma import Plataforma
 from game.entities.plataforma_inversa import PlataformaInversa
 from game.entities.plataforma_saltitante import PlataformaSaltitante
 from game.entities.plataforma_vitoria import PlataformaVitoria
+from game.rendering.janela import rato
 
 if TYPE_CHECKING:
     from game.rede import Sala
@@ -241,7 +242,7 @@ def desenhar_pausa(
     ):
         color = (
             (83, 210, 153)
-            if button.collidepoint(pygame.mouse.get_pos())
+            if button.collidepoint(rato())
             else (60, 110, 150)
         )
         pygame.draw.rect(screen, color, button, border_radius=10)
@@ -357,7 +358,7 @@ def desenhar_lobby_online(
     enabled = can_start
     if not enabled:
         color = (80, 85, 100)
-    elif button.collidepoint(pygame.mouse.get_pos()):
+    elif button.collidepoint(rato()):
         color = (83, 210, 153)
     else:
         color = (60, 150, 110)
@@ -376,7 +377,7 @@ def desenhar_lobby_online(
 
     back_color = (
         (83, 210, 153)
-        if back_button.collidepoint(pygame.mouse.get_pos())
+        if back_button.collidepoint(rato())
         else (60, 75, 100)
     )
     pygame.draw.rect(screen, back_color, back_button, border_radius=10)
@@ -405,7 +406,7 @@ def desenhar_lista_salas(
     center_x = screen.get_width() // 2
     white = (240, 243, 250)
     grey = (150, 155, 175)
-    mouse = pygame.mouse.get_pos()
+    mouse = rato()
 
     title = font.render("Online Mode - Rooms", True, white)
     screen.blit(title, title.get_rect(center=(center_x, 80)))
@@ -468,7 +469,7 @@ def desenhar_formulario(
     center_x = screen.get_width() // 2
     white = (240, 243, 250)
     grey = (150, 155, 175)
-    mouse = pygame.mouse.get_pos()
+    mouse = rato()
 
     heading = font.render(title, True, white)
     screen.blit(heading, heading.get_rect(center=(center_x, 100)))
@@ -548,6 +549,7 @@ def desenhar_lobby_principal(
     online_button: pygame.Rect,
     local_button: pygame.Rect,
     map_editor_button: pygame.Rect,
+    controls_button: pygame.Rect,
     error_message: str | None,
     coins: int = 0,
 ) -> None:
@@ -563,10 +565,11 @@ def desenhar_lobby_principal(
         (online_button, "Online Mode"),
         (local_button, "Local Mode"),
         (map_editor_button, "Map Editor"),
+        (controls_button, "Controls"),
     ):
         color = (
             (83, 210, 153)
-            if button.collidepoint(pygame.mouse.get_pos())
+            if button.collidepoint(rato())
             else (60, 110, 150)
         )
         pygame.draw.rect(screen, color, button, border_radius=10)
@@ -574,13 +577,13 @@ def desenhar_lobby_principal(
         screen.blit(text, text.get_rect(center=button.center))
 
     hint = font.render(
-        "Online: O or 1  |  Local: L or 2  |  Editor: E or 3", True, (150, 155, 175)
+        "Online: O/1  |  Local: L/2  |  Editor: E/3  |  Controls: C/4", True, (150, 155, 175)
     )
-    screen.blit(hint, hint.get_rect(center=(center_x, map_editor_button.bottom + 35)))
+    screen.blit(hint, hint.get_rect(center=(center_x, controls_button.bottom + 35)))
 
     if error_message:
         error = font.render(error_message[:90], True, (255, 130, 130))
-        screen.blit(error, error.get_rect(center=(center_x, screen.get_height() - 55)))
+        screen.blit(error, error.get_rect(center=(center_x, online_button.top - 25)))
 
 
 def draw_local_result(
@@ -607,7 +610,7 @@ def draw_local_result(
     ):
         color = (
             (83, 210, 153)
-            if button.collidepoint(pygame.mouse.get_pos())
+            if button.collidepoint(rato())
             else (60, 110, 150)
         )
         pygame.draw.rect(screen, color, button, border_radius=10)
@@ -656,7 +659,7 @@ def desenhar_scoreboard(
     ):
         button_color = (
             (83, 210, 153)
-            if button.collidepoint(pygame.mouse.get_pos())
+            if button.collidepoint(rato())
             else (60, 110, 150)
         )
         pygame.draw.rect(screen, button_color, button, border_radius=10)
@@ -669,3 +672,62 @@ def desenhar_scoreboard(
         (150, 155, 175),
     )
     screen.blit(hint, hint.get_rect(center=(center_x, screen.get_height() - 25)))
+
+
+def desenhar_controlos(
+    screen: pygame.Surface,
+    font: pygame.font.Font,
+    teclas: list[dict[str, int]],
+    celulas: list[tuple[int, str, pygame.Rect]],
+    a_mudar: tuple[int, str] | None,
+    buttons: list[tuple[pygame.Rect, str]],
+    mensagem: str | None,
+) -> None:
+    """Grelha jogador x ação com a tecla de cada um; a que está a mudar fica a amarelo."""
+    limpar_ecra(screen)
+    center_x = screen.get_width() // 2
+    white = (240, 243, 250)
+    grey = (150, 155, 175)
+    mouse = rato()
+
+    title = font.render("Controls", True, white)
+    screen.blit(title, title.get_rect(center=(center_x, 55)))
+
+    for jogador, acao, rect in celulas:
+        if jogador == 0:
+            header = font.render(acao.capitalize(), True, grey)
+            screen.blit(header, header.get_rect(midbottom=(rect.centerx, rect.top - 10)))
+        if acao == "left":
+            pos = (rect.left - 150, rect.centery)
+            pygame.draw.circle(screen, PLAYER_COLORS[jogador], pos, 14)
+            label = font.render(f"Player {jogador + 1}", True, white)
+            screen.blit(label, label.get_rect(midleft=(pos[0] + 24, pos[1])))
+
+        if a_mudar == (jogador, acao):
+            color, texto = (200, 160, 60), "..."
+        else:
+            color = (83, 210, 153) if rect.collidepoint(mouse) else (60, 110, 150)
+            texto = pygame.key.name(teclas[jogador][acao]).upper()
+        pygame.draw.rect(screen, color, rect, border_radius=10)
+        text = font.render(texto, True, white)
+        screen.blit(text, text.get_rect(center=rect.center))
+
+    pad = font.render("Controller: stick/D-pad to move, A to dive, Start to pause", True, grey)
+    screen.blit(pad, pad.get_rect(center=(center_x, celulas[-1][2].bottom + 30)))
+    if mensagem:
+        error = font.render(mensagem, True, (255, 130, 130))
+        screen.blit(error, error.get_rect(center=(center_x, celulas[-1][2].bottom + 60)))
+
+    for button, label in buttons:
+        color = (83, 210, 153) if button.collidepoint(mouse) else (60, 75, 100)
+        pygame.draw.rect(screen, color, button, border_radius=10)
+        text = font.render(label, True, white)
+        screen.blit(text, text.get_rect(center=button.center))
+
+    hint_text = (
+        "Press the new key  |  Esc: cancel"
+        if a_mudar is not None
+        else "Click a key to change it  |  Esc: back"
+    )
+    hint = font.render(hint_text, True, grey)
+    screen.blit(hint, hint.get_rect(center=(center_x, screen.get_height() - 30)))

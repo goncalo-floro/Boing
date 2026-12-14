@@ -11,6 +11,7 @@ from game.constantes import (
     START_PLATFORM_CODE,
 )
 from game.rendering.desenho import _sprite_plataforma, limpar_ecra
+from game.rendering.janela import rato
 
 if TYPE_CHECKING:
     from game.menus.map_editor import MapEditorState
@@ -48,7 +49,7 @@ def _button(
     label: str,
     color: tuple[int, int, int] = DARK,
 ) -> None:
-    if rect.collidepoint(pygame.mouse.get_pos()):
+    if rect.collidepoint(rato()):
         color = HOVER
     pygame.draw.rect(screen, color, rect, border_radius=8)
     text = font.render(label, True, WHITE)
@@ -65,7 +66,7 @@ def desenhar_lista_projetos(
 ) -> None:
     limpar_ecra(screen)
     center_x = screen.get_width() // 2
-    mouse = pygame.mouse.get_pos()
+    mouse = rato()
 
     title = font.render("Map Editor - Projects", True, WHITE)
     screen.blit(title, title.get_rect(center=(center_x, 55)))
@@ -189,7 +190,7 @@ def _draw_grid(screen: pygame.Surface, editor: "MapEditorState") -> None:
         for coluna in range(first_col, last_col):
             _draw_cell(screen, editor, linha, coluna, editor.cell_rect(linha, coluna))
 
-    hovered = editor.cell_at(pygame.mouse.get_pos())
+    hovered = editor.cell_at(rato())
     if hovered is not None and not editor.moving_view:
         pygame.draw.rect(screen, WHITE, editor.cell_rect(*hovered), 1)
 
@@ -245,7 +246,7 @@ def _draw_panel(
         screen, GRID_LINE, editor.panel_rect.topleft, (editor.panel_rect.left, screen.get_height())
     )
     left = editor.tool_rects[0].left
-    mouse = pygame.mouse.get_pos()
+    mouse = rato()
 
     screen.blit(small.render("Platforms", True, GREY), (left, editor.tool_rects[0].top - 20))
     for index, (tool, rect) in enumerate(zip(TOOLS, editor.tool_rects)):
