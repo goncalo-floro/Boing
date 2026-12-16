@@ -23,6 +23,7 @@ from game.constantes import (
 )
 from game.core.projeto_mapa import ALL_PLAYERS, MODES, Problemas, ProjetoMapa
 from game.input.command import OpenMapProjects
+from game.input.editor_commands import CommandHistory, PaintCell, ResizeMap, Stroke
 from game.input.input_handler import InputHandler
 from game.menus.estado import Estado
 from game.rendering.editor import desenhar_editor
@@ -81,9 +82,9 @@ class MapEditorState(Estado):
         self.zoom = EDITOR_ZOOMS.index(1.0)
         self.scroll_x = 0.0
         self.scroll_y = float("inf")  # começa em baixo, onde está a partida
-        self.undo_stack: list[list[list[int]]] = []
-        self.stroke: int | None = None  # botão do rato a pintar/apagar
-        self.stroke_changed = False
+        self.history = CommandHistory(EDITOR_UNDO_LIMIT)
+        self.stroke: Stroke | None = None  # traço a ser pintado/apagado
+        self.stroke_button: int | None = None  # botão do rato que o começou
         self.last_cell: tuple[int, int] | None = None
         self.dirty = False
         self.confirm_export = False
@@ -248,16 +249,17 @@ class MapEditorState(Estado):
     def _say(self, text: str, color: tuple[int, int, int] = OK_COLOR) -> None:
         self.message = (text, color, MESSAGE_SECONDS)
 
-    def _push_undo(self) -> None:
-        self.undo_stack.append([list(linha) for linha in self.projeto.celulas])
-        del self.undo_stack[:-EDITOR_UNDO_LIMIT]
-
     def _undo(self) -> None:
-        if not self.undo_stack:
-            self._say("Nothing to undo", ERROR_COLOR)
-            return
+        self._step_history(self.history.undo, "Nothing to undo")
+
+    def _redo(self) -> None:
+        self._step_history(self.history.redo, "Nothing to redo")
+
+    def _step_history(self, step, nothing: str) -> None:
         linhas_antes = self.projeto.linhas
-        self.projeto.celulas = self.undo_stack.pop()
+        if not step():
+            self._say(nothing, ERROR_COLOR)
+            return
         # Linhas acrescentadas/tiradas em cima: a vista não salta.
         self.scroll_y += (self.projeto.linhas - linhas_antes) * self.cell_h
         self._clamp_scroll()
@@ -285,8 +287,7 @@ class MapEditorState(Estado):
             cells = _cells_between(self.last_cell, cell)
         self.last_cell = cell
         for linha, coluna in cells:
-            if self.projeto.pintar(linha, coluna, code):
-                self.stroke_changed = True
+            if self.stroke.paint(PaintCell(self.projeto, linha, coluna, code)):
                 self._changed()
 
     def _pick(self, cell: tuple[int, int]) -> None:
@@ -300,9 +301,7 @@ class MapEditorState(Estado):
         self.player_mask = code
 
     def _resize(self, change, delta: int, label: str) -> None:
-        self._push_undo()
-        if not change(delta):
-            self.undo_stack.pop()
+        if not self.history.execute(ResizeMap(self.projeto, change, delta)):
             self._say(f"{label} can't go further", ERROR_COLOR)
             return
         if label == "Rows":
@@ -366,9 +365,9 @@ class MapEditorState(Estado):
             elif event.type == pygame.MOUSEBUTTONUP:
                 if event.button in (1, 3):
                     self.dragging = False
-                if event.button == self.stroke:
-                    if not self.stroke_changed:
-                        self.undo_stack.pop()
+                if self.stroke is not None and event.button == self.stroke_button:
+                    if self.stroke.commands:
+                        self.history.add(self.stroke)
                     self.stroke = None
                     self.last_cell = None
             elif event.type == pygame.MOUSEMOTION and self.dragging:
@@ -378,7 +377,7 @@ class MapEditorState(Estado):
             elif event.type == pygame.MOUSEMOTION and self.stroke is not None:
                 cell = self.cell_at(event.pos)
                 if cell is not None:
-                    self._paint(cell, self.stroke)
+                    self._paint(cell, self.stroke_button)
                 else:
                     self.last_cell = None
             elif event.type == pygame.MOUSEWHEEL:
@@ -425,9 +424,12 @@ class MapEditorState(Estado):
         ctrl = event.mod & pygame.KMOD_CTRL
         if event.key == pygame.K_ESCAPE:
             self._leave(dt)
-        elif ctrl and event.key == pygame.K_z:
+        elif ctrl and event.key in (pygame.K_z, pygame.K_y):
             if self.stroke is None:
-                self._undo()
+                if event.key == pygame.K_y or event.mod & pygame.KMOD_SHIFT:
+                    self._redo()
+                else:
+                    self._undo()
         elif ctrl and event.key == pygame.K_s:
             if self._save():
                 self._say("Saved")
@@ -456,9 +458,8 @@ class MapEditorState(Estado):
             if event.button == 2:
                 self._pick(cell)
                 return
-            self._push_undo()
-            self.stroke = event.button
-            self.stroke_changed = False
+            self.stroke = Stroke()
+            self.stroke_button = event.button
             self.last_cell = None
             self._paint(cell, event.button)
             return

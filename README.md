@@ -90,7 +90,7 @@ No editor:
   140%, para ver e chegar a todo o mapa, mesmo nos grandes. Roda do rato /
   setas também fazem scroll (`Shift` + roda na horizontal).
 - **Columns**/**Rows** mudam o tamanho (as linhas entram e saem no topo).
-  `Ctrl` + `Z` desfaz.
+  `Ctrl` + `Z` desfaz e `Ctrl` + `Y` (ou `Ctrl` + `Shift` + `Z`) refaz.
 - A barra de baixo mostra se o mapa cumpre as regras: as mesmas que o jogo
   verifica ao abrir um mapa (caminhos móveis retos com 2+ casas, no máximo
   uma plataforma inicial) e ainda ter exatamente uma plataforma inicial
