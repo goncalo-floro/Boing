@@ -1,5 +1,6 @@
 import csv
 import hashlib
+import random
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -130,6 +131,7 @@ def ler_mapa(
     *,
     deslocamento_y: int = 0,
     margem_plataforma: int = 0,
+    rng: random.Random | None = None,
 ) -> list[Plataforma]:
     if not dados or not dados[0]:
         raise ValueError("O mapa não pode estar vazio.")
@@ -191,7 +193,7 @@ def ler_mapa(
             )
             for linha, coluna in caminho
         ]
-        plataformas.append(PlataformaMovivel(posicoes, largura))
+        plataformas.append(PlataformaMovivel(posicoes, largura, rng=rng))
 
     return plataformas
 

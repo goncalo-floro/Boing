@@ -5,22 +5,14 @@ class Command:
     def execute(self, dt):
         raise NotImplementedError("Subclasses must implement this method.")
 
-    def undo(self):
-        raise NotImplementedError("Subclasses must implement this method.")
-
 
 class MoveCommand(Command):
     def __init__(self, receiver, speed):
         self.receiver = receiver
         self.speed = speed
-        self.last_move = 0.0
 
     def execute(self, dt):
-        self.last_move = self.speed * dt
-        self.receiver.move(self.last_move)
-
-    def undo(self):
-        self.receiver.move(-self.last_move)
+        self.receiver.move(self.speed * dt)
 
 
 class Left(MoveCommand):
@@ -250,7 +242,6 @@ class BackToLobby(Command):
         self.receiver = receiver
 
     def execute(self, dt):
-        from game.core.mapa import DEFAULT_MAP_PATH
         from game.menus.lobby import LobbyState
 
         if self.receiver.rede is not None:

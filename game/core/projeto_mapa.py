@@ -103,23 +103,27 @@ class ProjetoMapa:
         linhas = [self.descricao, *(",".join(map(str, linha)) for linha in self.celulas)]
         return "\n".join(linhas) + "\n"
 
-    def copia_celulas(self) -> tuple[tuple[int, ...], ...]:
-        return tuple(tuple(linha) for linha in self.celulas)
-
     # --- Edição -------------------------------------------------------------
 
-    def pintar(self, linha: int, coluna: int, codigo: int) -> bool:
-        """Põe um código numa casa; devolve True se alguma coisa mudou."""
-        if self.celulas[linha][coluna] == codigo:
-            return False
+    def pintar(self, linha: int, coluna: int, codigo: int) -> list[tuple[int, int, int]]:
+        """Põe um código numa casa.
+
+        Devolve as casas que mudaram, como (linha, coluna, código anterior):
+        é o que o editor precisa para desfazer. Vazia se nada mudou.
+        """
+        anterior = self.celulas[linha][coluna]
+        if anterior == codigo:
+            return []
+        mudadas = [(linha, coluna, anterior)]
         if codigo in UNICAS:
             # Só pode haver uma inicial e uma de vitória: a nova substitui a antiga.
-            for celulas in self.celulas:
+            for l, celulas in enumerate(self.celulas):
                 for c, valor in enumerate(celulas):
                     if valor == codigo:
                         celulas[c] = 0
+                        mudadas.append((l, c, valor))
         self.celulas[linha][coluna] = codigo
-        return True
+        return mudadas
 
     def mudar_colunas(self, delta: int) -> bool:
         """Acrescenta/tira colunas à direita."""
