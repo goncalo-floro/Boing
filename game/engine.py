@@ -129,7 +129,8 @@ class EnginePygame:
         self.state.resume()
 
     def new_game(self, countdown: float = COUNTDOWN_SECONDS) -> None:
-        self.jogo = Jogo(self.map_path, countdown=countdown)
+        seed = self.rede.seed if self.online and self.rede is not None else None
+        self.jogo = Jogo(self.map_path, countdown=countdown, seed=seed)
         if self.rede is not None and self.rede.player_id is not None:
             self.jogo.ball.color = PLAYER_COLORS[self.rede.player_id - 1]
         self.input_handler = InputHandler([self.jogo.ball], self)

@@ -35,6 +35,11 @@ PLAYER_COLORS = (
 GRAVITY = 1500.0
 BALL_RADIUS = 18
 DIVE_SPEED = 1300.0
+# Velocidade máxima a cair. O laser só é apanhado se a bola o tocar no fim de
+# um frame: a janela é a altura do laser (18) + o diâmetro da bola (36) = 54 px.
+# No frame mais longo (33 ms) a 1500 px/s a bola anda 49,5 px, por isso não o
+# pode saltar. Fica acima do DIVE_SPEED para o dive continuar a acelerar.
+MAX_FALL_SPEED = 1500.0
 DIVE_HORIZONTAL_FACTOR = 0.5
 HIGH_JUMP_MULT = 1.5
 

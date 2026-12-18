@@ -1,3 +1,4 @@
+import random
 import time
 from collections.abc import Callable
 from enum import Enum, auto
@@ -132,8 +133,11 @@ class Partida:
         if not self.can_start:
             return
         players = self._lobby_tokens()[:MAX_PLAYERS]
-        self._send("start", *players)
-        self._begin(players)
+        # O host sorteia a semente das plataformas móveis e manda-a no
+        # "start", para todos começarem o mapa igual.
+        seed = random.getrandbits(32)
+        self._send("start", f"{seed:08x}", *players)
+        self._begin(players, seed)
 
     def sync_ball(self, ball, running: bool, dt: float) -> None:
         """Chamado a cada frame do jogo; só envia quando é preciso.
@@ -218,10 +222,11 @@ class Partida:
             self._send("fin", f"{self.finish_times[self.token]:.2f}")
         else:
             # Repetir o "start" cobre quem o perdeu e avisa quem chega que o jogo já começou.
-            self._send("start", *self.players)
+            self._send("start", f"{self.seed:08x}", *self.players)
 
-    def _begin(self, players: list[str]) -> None:
+    def _begin(self, players: list[str], seed: int) -> None:
         self.players = players
+        self.seed = seed
         self.finish_times = {}
         self.player_id = players.index(self.token) + 1
         self.full = False
@@ -231,6 +236,8 @@ class Partida:
 
     def _back_to_lobby(self) -> None:
         self.fase = Fase.LOBBY
+        # Semente das plataformas móveis (vem no "start"); None fora de jogo.
+        self.seed: int | None = None
         # Tokens da partida, pela ordem que dá o id (índice + 1).
         self.players: list[str] = []
         # token -> tempo de quem já chegou ao fim (eu incluído)
@@ -321,8 +328,9 @@ class Partida:
     def _on_start(self, token: str, fields: list[str]) -> None:
         if self.fase is not Fase.LOBBY:
             return  # repetição de um start que já tratámos
-        if self.token in fields:
-            self._begin(fields)
+        seed, *players = fields  # sem campos: ValueError, ignora-se
+        if self.token in players:
+            self._begin(players, int(seed, 16))
         else:
             # Começou um jogo sem nós: ficamos de fora enquanto ele durar.
             self._busy_until = time.perf_counter() + BUSY_TIME
