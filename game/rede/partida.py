@@ -1,7 +1,6 @@
 import random
 import time
 from collections.abc import Callable
-from enum import Enum, auto
 
 from game.constantes import (
     BALL_HEARTBEAT,
@@ -18,10 +17,82 @@ from game.rede.fantasma import Fantasma, ModeloBola, Snapshot
 from game.rede.mensagem import Mensagem
 
 
-class Fase(Enum):
-    LOBBY = auto()
-    JOGO = auto()
-    FIM = auto()  # toda a gente chegou: estamos no scoreboard
+
+
+
+class FasePartida:
+    started = True  # o jogo já começou: quem chega fica de fora
+
+    def update(self, partida: "Partida", now: float) -> None:
+        pass
+
+    def keepalive(self, partida: "Partida") -> None:
+        pass
+
+    def on_hello(self, partida: "Partida", token: str) -> None:
+        pass
+
+    def on_start(self, partida: "Partida", players: list[str], seed: int) -> None:
+        pass  # já começou: é uma repetição de um start que já tratámos
+
+    def on_bola(self, partida: "Partida", pid: int, snap: Snapshot) -> None:
+        pass
+
+
+class Lobby(FasePartida):
+    """À espera de jogadores: anuncia a sala e calcula ids e host."""
+
+    started = False
+
+    def update(self, partida: "Partida", now: float) -> None:
+        partida._refresh_lobby(now)
+
+    def keepalive(self, partida: "Partida") -> None:
+        partida._send(
+            "hello",
+            partida.lock,
+            partida.room_name,
+            partida.map_name,
+            partida.map_signature,
+            partida.host or "",
+        )
+
+    def on_start(self, partida: "Partida", players: list[str], seed: int) -> None:
+        if partida.token in players:
+            partida._begin(players, seed)
+        else:
+            # Começou um jogo sem nós: ficamos de fora enquanto ele durar.
+            partida._busy_until = time.perf_counter() + BUSY_TIME
+
+
+class EmJogo(FasePartida):
+    """A jogar: recebe as bolas dos outros e espera que todos cheguem."""
+
+    def update(self, partida: "Partida", now: float) -> None:
+        partida._check_end()
+
+    def keepalive(self, partida: "Partida") -> None:
+        # Repetir o "start" cobre quem o perdeu e avisa quem chega que o jogo já começou.
+        partida._send("start", f"{partida.seed:08x}", *partida.players)
+
+    def on_bola(self, partida: "Partida", pid: int, snap: Snapshot) -> None:
+        now = time.perf_counter()
+        ghost = partida.others.get(pid)
+        if ghost is None:
+            partida.others[pid] = Fantasma(snap, now)
+        else:
+            ghost.receive(snap, now)
+
+
+class Fim(FasePartida):
+    """Toda a gente chegou: estamos no scoreboard."""
+
+    def keepalive(self, partida: "Partida") -> None:
+        partida._send("fin", f"{partida.finish_times[partida.token]:.2f}")
+
+    def on_hello(self, partida: "Partida", token: str) -> None:
+        if token in partida.players:
+            partida._back_to_lobby()
 
 
 class Partida:
@@ -29,7 +100,8 @@ class Partida:
 
     O que o servidor decidia é calculado localmente da mesma forma em todos
     os jogos. Não conhece o socket: recebe as mensagens da sua sala em
-    handle() e envia através da função send que lhe é dada.
+    handle() e envia através da função send que lhe é dada. O que muda
+    entre o lobby, o jogo e o fim está na fase atual (State).
     """
 
     def __init__(self, token: str, send: Callable[..., None]) -> None:
@@ -90,7 +162,7 @@ class Partida:
 
     @property
     def started(self) -> bool:
-        return self.fase is not Fase.LOBBY
+        return self.fase.started
 
     @property
     def is_host(self) -> bool:
@@ -99,7 +171,7 @@ class Partida:
     @property
     def can_start(self) -> bool:
         return (
-            self.fase is Fase.LOBBY
+            not self.started
             and self.is_host
             and self.player_id is not None
             and MIN_PLAYERS <= len(self.lobby_players) <= MAX_PLAYERS
@@ -113,10 +185,7 @@ class Partida:
             # Ninguém anunciou um host (a sala esvaziou entretanto, ou só
             # há jogos antigos): escolhe-se um como quando o host sai.
             self._elect_host()
-        if self.fase is Fase.LOBBY:
-            self._refresh_lobby(now)
-        elif self.fase is Fase.JOGO:
-            self._check_end()
+        self.fase.update(self, now)
         self._send_keepalive(now)
 
     def handle(self, msg: Mensagem, now: float) -> None:
@@ -208,21 +277,7 @@ class Partida:
         if now - self._last_keepalive < KEEPALIVE_INTERVAL:
             return
         self._last_keepalive = now
-        if self.fase is Fase.LOBBY:
-            self._send(
-                "hello",
-                self.lock,
-                self.room_name,
-                self.map_name,
-                self.map_signature,
-                self.host or "",
-            )
-        elif self.fase is Fase.FIM:
-            # Continuar a mandar o tempo garante que quem ainda joga o recebe.
-            self._send("fin", f"{self.finish_times[self.token]:.2f}")
-        else:
-            # Repetir o "start" cobre quem o perdeu e avisa quem chega que o jogo já começou.
-            self._send("start", f"{self.seed:08x}", *self.players)
+        self.fase.keepalive(self)
 
     def _begin(self, players: list[str], seed: int) -> None:
         self.players = players
@@ -230,12 +285,12 @@ class Partida:
         self.finish_times = {}
         self.player_id = players.index(self.token) + 1
         self.full = False
-        self.fase = Fase.JOGO
+        self.fase = EmJogo()
         # A primeira bola do jogo vai logo, sem esperar pelo heartbeat.
         self._shadow = None
 
     def _back_to_lobby(self) -> None:
-        self.fase = Fase.LOBBY
+        self.fase: FasePartida = Lobby()
         # Semente das plataformas móveis (vem no "start"); None fora de jogo.
         self.seed: int | None = None
         # Tokens da partida, pela ordem que dá o id (índice + 1).
@@ -256,7 +311,7 @@ class Partida:
             ((self._pid(t), tempo) for t, tempo in self.finish_times.items()),
             key=lambda result: result[1],
         )
-        self.fase = Fase.FIM
+        self.fase = Fim()
 
     def _lobby_tokens(self) -> list[str]:
         """Tokens de quem está no lobby (eu incluído), por ordem de id."""
@@ -317,38 +372,24 @@ class Partida:
     def _on_hello(self, token: str, fields: list[str]) -> None:
         if len(fields) > 4:
             self._consider_host(fields[4])
-        # Um jogador da partida voltou ao lobby (carregou "Play again"):
-        # quem está no scoreboard volta com ele, como fazia o servidor.
-        if self.fase is Fase.FIM and token in self.players:
-            self._back_to_lobby()
+        self.fase.on_hello(self, token)
 
     def _on_bye(self, token: str, fields: list[str]) -> None:
         self._forget(token)
 
     def _on_start(self, token: str, fields: list[str]) -> None:
-        if self.fase is not Fase.LOBBY:
-            return  # repetição de um start que já tratámos
         seed, *players = fields  # sem campos: ValueError, ignora-se
-        if self.token in players:
-            self._begin(players, int(seed, 16))
-        else:
-            # Começou um jogo sem nós: ficamos de fora enquanto ele durar.
-            self._busy_until = time.perf_counter() + BUSY_TIME
+        self.fase.on_start(self, players, int(seed, 16))
 
     def _on_bola(self, token: str, fields: list[str]) -> None:
         pid = self._pid(token)
-        if self.fase is not Fase.JOGO or pid is None:
+        if pid is None:
             return  # bola de outra partida
-        snap = Snapshot.from_fields(fields)
-        now = time.perf_counter()
-        ghost = self.others.get(pid)
-        if ghost is None:
-            self.others[pid] = Fantasma(snap, now)
-        else:
-            ghost.receive(snap, now)
+        self.fase.on_bola(self, pid, Snapshot.from_fields(fields))
 
     def _on_fin(self, token: str, fields: list[str]) -> None:
-        if self.fase is Fase.LOBBY or token not in self.players:
+        # Só conta quem joga esta partida (no lobby a lista está vazia).
+        if token not in self.players:
             return
         (tempo,) = fields
         self.finish_times.setdefault(token, float(tempo))
