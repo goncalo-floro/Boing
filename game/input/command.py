@@ -242,7 +242,6 @@ class BackToLobby(Command):
         self.receiver = receiver
 
     def execute(self, dt):
-        from game.core.mapa import DEFAULT_MAP_PATH
         from game.menus.lobby import LobbyState
 
         if self.receiver.rede is not None:

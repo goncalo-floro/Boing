@@ -22,7 +22,6 @@ CONTROLLER_DEADZONE = 8000
 # Jogadores: quantos, que cor e que velocidade.
 MIN_PLAYERS = 2
 MAX_PLAYERS = 4
-PLAYER_COUNT = 1
 PLAYER_SPEED = 380.0
 PLAYER_COLORS = (
     (83, 210, 153),

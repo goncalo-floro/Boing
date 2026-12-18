@@ -3,7 +3,6 @@ from typing import TYPE_CHECKING
 import pygame
 
 from game.constantes import (
-    EDITOR_CELL_HEIGHT,
     EDITOR_CELL_WIDTH,
     MOVING_PLATFORM_CODE,
     PLAYER_COLORS,

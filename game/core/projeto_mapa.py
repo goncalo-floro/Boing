@@ -103,9 +103,6 @@ class ProjetoMapa:
         linhas = [self.descricao, *(",".join(map(str, linha)) for linha in self.celulas)]
         return "\n".join(linhas) + "\n"
 
-    def copia_celulas(self) -> tuple[tuple[int, ...], ...]:
-        return tuple(tuple(linha) for linha in self.celulas)
-
     # --- Edição -------------------------------------------------------------
 
     def pintar(self, linha: int, coluna: int, codigo: int) -> list[tuple[int, int, int]]:
