@@ -18,7 +18,6 @@ class ScoreboardState(Estado):
         if self.coins_earned:
             adicionar_moedas(self.coins_earned)
         engine.input_handler = InputHandler(
-            [],
             engine,
             {
                 "restart_online": RestartOnlineGame(engine),

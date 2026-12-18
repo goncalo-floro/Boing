@@ -94,7 +94,6 @@ class MapEditorState(Estado):
         self._layout(engine.screen)
         self._clamp_scroll()
         engine.input_handler = InputHandler(
-            [],
             engine,
             {"back_to_projects": OpenMapProjects(engine)},
         )

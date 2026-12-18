@@ -198,14 +198,10 @@ def plataforma_de_inicio(plataformas: Sequence[Plataforma]) -> Plataforma:
 
     Usada pelo jogo e pelo editor de mapas, para os dois seguirem as mesmas regras.
     """
-    definidas = [p for p in plataformas if isinstance(p, PlataformaInicial)]
+    definidas = [p for p in plataformas if p.inicial]
     if len(definidas) > 1:
         raise ValueError("O mapa só pode ter uma plataforma inicial (-1).")
-    candidatas = definidas or [
-        p
-        for p in plataformas
-        if p.shared and not isinstance(p, (Laser, PlataformaVitoria))
-    ]
+    candidatas = definidas or [p for p in plataformas if p.pode_comecar]
     if not candidatas:
         raise ValueError("O mapa não tem uma plataforma comum para iniciar.")
     return max(candidatas, key=lambda p: p.y)

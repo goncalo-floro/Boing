@@ -21,6 +21,7 @@ class RedeLocal:
     is_host = False
     host_id: int | None = None
     player_id: int | None = None
+    seed: int | None = None  # sem semente: as móveis usam o random do módulo
     full = False
     results: list[tuple[int, float]] | None = None
 

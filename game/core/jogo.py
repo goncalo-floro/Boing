@@ -54,7 +54,6 @@ class Jogo:
             plataforma_inicial.y - BALL_RADIUS,
             color=PLAYER_COLORS[0],
         )
-        self.balls = [self.ball]
         # A câmara já começa a enquadrar a bola (mapas maiores que o ecrã).
         self.camera_x = float(
             min(max(0, self.ball.x - CAMERA_LEFT_THRESHOLD), self.max_camera_x)

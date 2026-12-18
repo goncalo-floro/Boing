@@ -18,7 +18,6 @@ class LobbyState(Estado):
         self.error_message: str | None = None
         self.coins = carregar_moedas()
         engine.input_handler = InputHandler(
-            [],
             engine,
             {
                 "online": SelectOnlineMode(engine),

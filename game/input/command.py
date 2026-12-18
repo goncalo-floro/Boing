@@ -275,7 +275,7 @@ class OpenMapProjects(Command):
 
 
 class OpenControls(Command):
-    # Menu principal -> ecrã para mudar as teclas de cada jogador.
+    # Menu principal -> ecrã para mudar as teclas do jogador.
     def __init__(self, receiver):
         self.receiver = receiver
 

@@ -55,7 +55,6 @@ class RoomListState(Estado):
         self.refreshed_at = 0.0
         self.next_refresh = 0.0
         engine.input_handler = InputHandler(
-            [],
             engine,
             {
                 "create_room": CreateRoom(engine),

@@ -22,7 +22,6 @@ class RoomCodeState(Estado):
         self.field_rect = field_rects(engine.screen, 1)[0]
         self.error_message: str | None = None
         engine.input_handler = InputHandler(
-            [],
             engine,
             {"back_to_rooms": BackToRoomList(engine)},
         )

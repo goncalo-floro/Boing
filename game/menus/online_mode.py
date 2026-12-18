@@ -14,7 +14,6 @@ class OnlineModeState(Estado):
     def __init__(self, engine) -> None:
         super().__init__(engine)
         engine.input_handler = InputHandler(
-            [],
             engine,
             {
                 "start_online": StartOnlineGame(engine),

@@ -10,13 +10,8 @@ WORLD_WIDTH = 1024
 WORLD_HEIGHT = 576
 FPS = 60
 
-# Teclas de cada jogador por omissão (mudam-se no menu Controls).
-PLAYER_KEYS = [
-    {"left": pygame.K_a, "right": pygame.K_d, "dive": pygame.K_s},
-    {"left": pygame.K_LEFT, "right": pygame.K_RIGHT, "dive": pygame.K_DOWN},
-    {"left": pygame.K_j, "right": pygame.K_l, "dive": pygame.K_k},
-    {"left": pygame.K_KP4, "right": pygame.K_KP6, "dive": pygame.K_KP5},
-]
+# Teclas do jogador por omissão (mudam-se no menu Controls).
+PLAYER_KEYS = {"left": pygame.K_a, "right": pygame.K_d, "dive": pygame.K_s}
 CONTROLLER_DEADZONE = 8000
 
 # Jogadores: quantos, que cor e que velocidade.

@@ -1,4 +1,4 @@
-"""Teclas de cada jogador, guardadas neste computador em controls.json.
+"""Teclas do jogador, guardadas neste computador em controls.json.
 
 As teclas são números (os códigos das teclas), por isso este módulo não
 depende de nenhuma biblioteca gráfica.
@@ -17,8 +17,8 @@ class Controlos:
 
     def repor(self) -> None:
         """Volta às teclas por omissão."""
-        # teclas[jogador][ação] = código da tecla
-        self.teclas = [dict(teclas) for teclas in PLAYER_KEYS]
+        # teclas[ação] = código da tecla
+        self.teclas = dict(PLAYER_KEYS)
 
     @classmethod
     def carregar(cls) -> "Controlos":
@@ -26,9 +26,8 @@ class Controlos:
         controlos = cls()
         try:
             dados = json.loads(CONTROLS_PATH.read_text(encoding="utf-8"))
-            for jogador, teclas in enumerate(dados[: len(controlos.teclas)]):
-                for acao in ACOES:
-                    controlos.teclas[jogador][acao] = int(teclas[acao])
+            for acao in ACOES:
+                controlos.teclas[acao] = int(dados[acao])
         except (OSError, ValueError, KeyError, TypeError):
             return cls()
         return controlos
@@ -36,18 +35,10 @@ class Controlos:
     def guardar(self) -> None:
         CONTROLS_PATH.write_text(json.dumps(self.teclas, indent=2), encoding="utf-8")
 
-    def mudar(self, jogador: int, acao: str, tecla: int) -> None:
+    def mudar(self, acao: str, tecla: int) -> None:
         """Dá `tecla` a esta ação. Se já era de outra ação, as duas trocam."""
-        antiga = self.teclas[jogador][acao]
-        for teclas in self.teclas:
-            for outra, valor in teclas.items():
-                if valor == tecla:
-                    teclas[outra] = antiga
-        self.teclas[jogador][acao] = tecla
-
-    def jogador_do_dive(self, tecla: int) -> int | None:
-        """Que jogador faz dive com esta tecla (None se nenhum)."""
-        for jogador, teclas in enumerate(self.teclas):
-            if teclas["dive"] == tecla:
-                return jogador
-        return None
+        antiga = self.teclas[acao]
+        for outra, valor in self.teclas.items():
+            if valor == tecla:
+                self.teclas[outra] = antiga
+        self.teclas[acao] = tecla

@@ -12,7 +12,6 @@ class LocalResultState(Estado):
         self.tempo = tempo
         self.won = won
         engine.input_handler = InputHandler(
-            [],
             engine,
             {
                 "retry_local": RetryLocalGame(engine),
