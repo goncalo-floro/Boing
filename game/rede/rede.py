@@ -149,6 +149,10 @@ class Rede:
         return self.partida.host_id
 
     @property
+    def seed(self) -> int | None:
+        return self.partida.seed
+
+    @property
     def player_id(self) -> int | None:
         return self.partida.player_id
 

@@ -5,22 +5,14 @@ class Command:
     def execute(self, dt):
         raise NotImplementedError("Subclasses must implement this method.")
 
-    def undo(self):
-        raise NotImplementedError("Subclasses must implement this method.")
-
 
 class MoveCommand(Command):
     def __init__(self, receiver, speed):
         self.receiver = receiver
         self.speed = speed
-        self.last_move = 0.0
 
     def execute(self, dt):
-        self.last_move = self.speed * dt
-        self.receiver.move(self.last_move)
-
-    def undo(self):
-        self.receiver.move(-self.last_move)
+        self.receiver.move(self.speed * dt)
 
 
 class Left(MoveCommand):
@@ -244,7 +236,6 @@ class BackToLobby(Command):
         self.receiver = receiver
 
     def execute(self, dt):
-        from game.core.mapa import DEFAULT_MAP_PATH
         from game.menus.lobby import LobbyState
         from game.rede import RedeLocal
 
@@ -270,3 +261,47 @@ class ReturnToOnlineMode(Command):
         from game.menus.online_mode import OnlineModeState
 
         self.receiver.change_state(OnlineModeState(self.receiver))
+
+
+class OpenMapProjects(Command):
+    # Menu principal -> lista de projetos do editor de mapas.
+    def __init__(self, receiver):
+        self.receiver = receiver
+
+    def execute(self, dt):
+        from game.menus.map_projects import MapProjectsState
+
+        self.receiver.change_state(MapProjectsState(self.receiver))
+
+
+class OpenControls(Command):
+    # Menu principal -> ecrã para mudar as teclas de cada jogador.
+    def __init__(self, receiver):
+        self.receiver = receiver
+
+    def execute(self, dt):
+        from game.menus.controls import ControlsState
+
+        self.receiver.change_state(ControlsState(self.receiver))
+
+
+class NewMapProject(Command):
+    def __init__(self, receiver):
+        self.receiver = receiver
+
+    def execute(self, dt):
+        from game.menus.new_project import NewProjectState
+
+        self.receiver.change_state(NewProjectState(self.receiver))
+
+
+class OpenMapEditor(Command):
+    # Leva o projeto a abrir, por isso é criado no momento (como JoinRoom).
+    def __init__(self, receiver, projeto):
+        self.receiver = receiver
+        self.projeto = projeto
+
+    def execute(self, dt):
+        from game.menus.map_editor import MapEditorState
+
+        self.receiver.change_state(MapEditorState(self.receiver, self.projeto))

@@ -1,5 +1,6 @@
 import csv
 import hashlib
+import random
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -140,6 +141,7 @@ def ler_mapa(
     *,
     deslocamento_y: int = 0,
     margem_plataforma: int = 0,
+    rng: random.Random | None = None,
 ) -> list[Plataforma]:
     if not dados or not dados[0]:
         raise ValueError("O mapa não pode estar vazio.")
@@ -186,16 +188,35 @@ def ler_mapa(
             )
             for linha, coluna in caminho
         ]
-        plataformas.append(PlataformaMovivel(posicoes, largura))
+        plataformas.append(PlataformaMovivel(posicoes, largura, rng=rng))
 
     return plataformas
 
 
-def _agrupar_caminhos_moveis(
+def plataforma_de_inicio(plataformas: Sequence[Plataforma]) -> Plataforma:
+    """Onde a bola começa: a casa -1 ou, sem ela, a plataforma comum mais baixa.
+
+    Usada pelo jogo e pelo editor de mapas, para os dois seguirem as mesmas regras.
+    """
+    definidas = [p for p in plataformas if isinstance(p, PlataformaInicial)]
+    if len(definidas) > 1:
+        raise ValueError("O mapa só pode ter uma plataforma inicial (-1).")
+    candidatas = definidas or [
+        p
+        for p in plataformas
+        if p.shared and not isinstance(p, (Laser, PlataformaVitoria))
+    ]
+    if not candidatas:
+        raise ValueError("O mapa não tem uma plataforma comum para iniciar.")
+    return max(candidatas, key=lambda p: p.y)
+
+
+def componentes_moveis(
     celulas: Sequence[tuple[int, int]],
-) -> list[tuple[tuple[int, int], ...]]:
+) -> list[set[tuple[int, int]]]:
+    """Grupos de casas 20 que se tocam (cada grupo é um caminho)."""
     restantes = set(celulas)
-    caminhos = []
+    componentes = []
     while restantes:
         inicio = restantes.pop()
         componente = {inicio}
@@ -213,19 +234,34 @@ def _agrupar_caminhos_moveis(
                     restantes.remove(vizinho)
                     componente.add(vizinho)
                     pendentes.append(vizinho)
+        componentes.append(componente)
+    return componentes
 
+
+def caminho_movel_invalido(componente: set[tuple[int, int]]) -> str | None:
+    """Porque é que este grupo de casas 20 não é um caminho válido (ou None)."""
+    if len(componente) < 2:
+        return "Cada caminho móvel precisa de pelo menos 2 casas."
+    if len({linha for linha, _ in componente}) == 1:
+        return None
+    if len({coluna for _, coluna in componente}) == 1:
+        return None
+    return "Cada caminho móvel tem de ser uma linha reta horizontal ou vertical."
+
+
+def _agrupar_caminhos_moveis(
+    celulas: Sequence[tuple[int, int]],
+) -> list[tuple[tuple[int, int], ...]]:
+    caminhos = []
+    for componente in componentes_moveis(celulas):
+        erro = caminho_movel_invalido(componente)
+        if erro is not None:
+            raise ValueError(erro)
         linhas = {linha for linha, _ in componente}
-        colunas = {coluna for _, coluna in componente}
-        if len(componente) < 2:
-            raise ValueError("Cada caminho móvel precisa de pelo menos 2 casas.")
         if len(linhas) == 1:
             caminho = tuple(sorted(componente, key=lambda celula: celula[1]))
-        elif len(colunas) == 1:
-            caminho = tuple(sorted(componente))
         else:
-            raise ValueError(
-                "Cada caminho móvel tem de ser uma linha reta horizontal ou vertical."
-            )
+            caminho = tuple(sorted(componente))
         caminhos.append(caminho)
 
     return caminhos

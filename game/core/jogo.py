@@ -1,3 +1,4 @@
+import random
 from pathlib import Path
 
 from game.constantes import (
@@ -18,7 +19,7 @@ from game.constantes import (
 )
 from game.core.estados_partida import Countdown, EstadoPartida, Ganhou, Running
 from game.core.colisao import alcance_vertical, circulo_intersecta_retangulo
-from game.core.mapa import carregar_dados_mapa, ler_mapa
+from game.core.mapa import carregar_dados_mapa, ler_mapa, plataforma_de_inicio
 from game.entities.bola import Bola
 
 
@@ -27,7 +28,10 @@ class Jogo:
         self,
         map_path: str | Path = DEFAULT_MAP_PATH,
         countdown: float = COUNTDOWN_SECONDS,
+        seed: int | None = None,
     ) -> None:
+        """seed: semente da partida online, para as plataformas móveis
+        começarem no mesmo sítio em todos os PCs. None em local."""
         dados_mapa = carregar_dados_mapa(map_path)
         self.map_mode = dados_mapa.modo
         self.world_width = len(dados_mapa.celulas[0]) * MAP_CELL_WIDTH
@@ -42,20 +46,9 @@ class Jogo:
             MAP_CELL_HEIGHT,
             deslocamento_y=MAP_OFFSET_Y,
             margem_plataforma=MAP_PLATFORM_INSET,
+            rng=random.Random(seed) if seed is not None else None,
         )
-        plataformas_definidas = [
-            platform for platform in self.platforms if platform.inicial
-        ]
-        if len(plataformas_definidas) > 1:
-            raise ValueError("O mapa só pode ter uma plataforma inicial (-1).")
-
-        plataformas_iniciais = plataformas_definidas or [
-            platform for platform in self.platforms if platform.pode_comecar
-        ]
-        if not plataformas_iniciais:
-            raise ValueError("O mapa não tem uma plataforma comum para iniciar.")
-
-        plataforma_inicial = max(plataformas_iniciais, key=lambda platform: platform.y)
+        plataforma_inicial = plataforma_de_inicio(self.platforms)
         self.ball = Bola(
             plataforma_inicial.x + plataforma_inicial.width / 2,
             plataforma_inicial.y - BALL_RADIUS,

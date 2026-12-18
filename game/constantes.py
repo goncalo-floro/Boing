@@ -6,30 +6,22 @@ import pygame
 # Pasta do projeto, de onde saem todos os caminhos.
 ROOT_DIR = Path(__file__).resolve().parents[1]
 
-# Tamanho da janela e velocidade do ciclo do jogo.
-WORLD_WIDTH = 800
-WORLD_HEIGHT = 600
+WORLD_WIDTH = 1024
+WORLD_HEIGHT = 576
 FPS = 60
 
-# Teclas e comando de cada jogador.
+# Teclas de cada jogador por omissão (mudam-se no menu Controls).
 PLAYER_KEYS = [
-    {pygame.K_a: "left", pygame.K_d: "right"},
-    {pygame.K_LEFT: "left", pygame.K_RIGHT: "right"},
-    {pygame.K_j: "left", pygame.K_l: "right"},
-    {pygame.K_KP4: "left", pygame.K_KP6: "right"},
+    {"left": pygame.K_a, "right": pygame.K_d, "dive": pygame.K_s},
+    {"left": pygame.K_LEFT, "right": pygame.K_RIGHT, "dive": pygame.K_DOWN},
+    {"left": pygame.K_j, "right": pygame.K_l, "dive": pygame.K_k},
+    {"left": pygame.K_KP4, "right": pygame.K_KP6, "dive": pygame.K_KP5},
 ]
-PLAYER_DIVE_KEYS = {
-    pygame.K_s: 0,
-    pygame.K_DOWN: 1,
-    pygame.K_k: 2,
-    pygame.K_KP5: 3,
-}
-CONTROLLER_DEADZONE = 16000
+CONTROLLER_DEADZONE = 8000
 
 # Jogadores: quantos, que cor e que velocidade.
 MIN_PLAYERS = 2
 MAX_PLAYERS = 4
-PLAYER_COUNT = 1
 PLAYER_SPEED = 380.0
 PLAYER_COLORS = (
     (83, 210, 153),
@@ -42,6 +34,11 @@ PLAYER_COLORS = (
 GRAVITY = 1500.0
 BALL_RADIUS = 18
 DIVE_SPEED = 1300.0
+# Velocidade máxima a cair. O laser só é apanhado se a bola o tocar no fim de
+# um frame: a janela é a altura do laser (18) + o diâmetro da bola (36) = 54 px.
+# No frame mais longo (33 ms) a 1500 px/s a bola anda 49,5 px, por isso não o
+# pode saltar. Fica acima do DIVE_SPEED para o dive continuar a acelerar.
+MAX_FALL_SPEED = 1500.0
 DIVE_HORIZONTAL_FACTOR = 0.5
 HIGH_JUMP_MULT = 1.5
 
@@ -75,7 +72,9 @@ MAX_CODE = INVERTED_PLATFORM_CODE
 # Pastas e ficheiros do projeto.
 MAPS_DIR = ROOT_DIR / "maps"
 DEFAULT_MAP_PATH = MAPS_DIR / "default.csv"
+PROJECTS_DIR = ROOT_DIR / "map_projects"
 COINS_PATH = ROOT_DIR / "coins.json"
+CONTROLS_PATH = ROOT_DIR / "controls.json"
 SPRITES_DIR = ROOT_DIR / "sprites" / "final"
 
 # Moedas ganhas por lugar, contadas a partir do último.
@@ -150,3 +149,21 @@ MAX_RENDER_DELAY = 0.25
 RENDER_MARGIN = 0.015
 JITTER_DECAY = 0.99
 MAX_EXTRAPOLATION = 1.0
+
+# Editor de mapas: tamanho das casas no ecrã, painel lateral e limites do mapa.
+EDITOR_CELL_WIDTH = 40
+EDITOR_CELL_HEIGHT = 32
+EDITOR_TOP_BAR = 44
+EDITOR_STATUS_BAR = 26
+EDITOR_PANEL_WIDTH = 210
+EDITOR_SCROLL_SPEED = 600.0
+EDITOR_ZOOMS = (0.25, 0.35, 0.5, 0.7, 1.0, 1.4)
+EDITOR_SCROLL_MARGIN = 60
+EDITOR_UNDO_LIMIT = 100
+EDITOR_NEW_COLUMNS = 10
+EDITOR_NEW_ROWS = 14
+EDITOR_MIN_SIZE = 2
+EDITOR_MAX_COLUMNS = 60
+EDITOR_MAX_ROWS = 200
+PROJECT_NAME_LENGTH = 20
+MAX_VISIBLE_PROJECTS = 6

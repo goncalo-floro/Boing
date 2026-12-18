@@ -23,7 +23,6 @@ def desenhar_debug(
     jogo,
     fps: float,
     frame_ms: float,
-    extra_linhas: list[str] | None = None,
 ) -> None:
     cam_x, cam_y = jogo.camera_x, jogo.camera_y
 
@@ -86,7 +85,6 @@ def desenhar_debug(
         f"Match state: {jogo.estado.name}",
         f"Camera: x={cam_x:6.1f}  y={cam_y:6.1f}",
         f"Platforms: {len(jogo.platforms) - destroyed} active, {destroyed} broken",
-        *(extra_linhas or []),
         "Ctrl+Shift+G: hide dev tools",
     ]
     rendered = [font.render(linha, True, PANEL_TEXT) for linha in linhas]

@@ -13,13 +13,17 @@ class PlataformaMovivel(Plataforma):
         caminho: Sequence[tuple[float, float]],
         width: int,
         speed: float = 120.0,
+        rng: random.Random | None = None,
     ) -> None:
         if len(caminho) < 2:
             raise ValueError("O caminho de uma plataforma móvel precisa de 2 casas.")
 
         self.caminho = tuple(caminho)
-        self.indice = random.randrange(len(self.caminho))
-        self.direcao = random.choice((-1, 1))
+        # Online, rng vem da semente da partida, para todos os PCs a verem
+        # começar no mesmo sítio. Em local basta o random do módulo.
+        rng = rng or random
+        self.indice = rng.randrange(len(self.caminho))
+        self.direcao = rng.choice((-1, 1))
         if self.indice == 0 and self.direcao < 0:
             self.direcao = 1
         elif self.indice == len(self.caminho) - 1 and self.direcao > 0:

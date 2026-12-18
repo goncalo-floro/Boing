@@ -26,9 +26,9 @@ class PlayingState(Estado):
         if not self.engine.rede.online:
             self.start_time += time.perf_counter() - self.paused_at
 
-    def update(self, dt: float) -> None:
+    def update(self, dt: float, eventos: list) -> None:
         engine = self.engine
-        engine._process_events(dt)
+        engine._process_events(dt, eventos)
         if engine.state is not self:
             return  # pausa empilhada ou mudança de estado
         if engine.jogo.running:
