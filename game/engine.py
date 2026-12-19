@@ -37,7 +37,7 @@ class EnginePygame:
     def __init__(self) -> None:
         os.environ["SDL_WINDOWS_DPI_AWARENESS"] = "permonitorv2"
         pygame.init()
-        pygame.display.set_caption("Bola Saltitante")
+        pygame.display.set_caption("Boing")
         self.janela = Janela()
         self.screen = self.janela.ecra
         self.clock = pygame.time.Clock()

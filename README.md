@@ -1,6 +1,6 @@
-# ProjetoTPJ
+# Boing
 
-Protótipo inicial de um plataformer feito com Pygame. Controla a bola
+Boing é um plataformer feito com Pygame. Controla a bola
 com A/D (S faz dive; as teclas mudam-se no menu **Controls**): ela salta
 automaticamente ao aterrar e destrói a plataforma atingida.
 

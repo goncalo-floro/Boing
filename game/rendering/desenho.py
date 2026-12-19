@@ -538,7 +538,7 @@ def desenhar_lobby_principal(
     center_x = screen.get_width() // 2
     white = (240, 243, 250)
 
-    title = font.render("Bouncing Ball - Lobby", True, white)
+    title = font.render("Boing - Lobby", True, white)
     screen.blit(title, title.get_rect(center=(center_x, 150)))
 
     for button, label in (
