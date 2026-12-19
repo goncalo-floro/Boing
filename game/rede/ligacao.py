@@ -4,12 +4,8 @@ import struct
 import threading
 from collections.abc import Iterator
 
+from game.constantes import GROUP, PORT
 from game.rede.mensagem import Mensagem
-
-
-# Endereço da gama "administratively scoped" (239.255.x.x), própria para LAN.
-GROUP = "239.255.0.1"
-PORT = 8081
 
 
 class Ligacao:

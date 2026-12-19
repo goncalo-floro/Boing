@@ -1,44 +1,51 @@
 from collections.abc import Mapping
 
-from game.input.command import Command, Dive, Left, Quit, Restart, Right, PauseGame
-
-
-
-MAX_PLAYERS = 4
+from game.input.command import (
+    Command,
+    Dive,
+    Left,
+    PauseGame,
+    Quit,
+    Restart,
+    Right,
+)
 
 
 class InputHandler:
-    def __init__(
-        self,
-        balls,
-        engine,
-        commands: Mapping[str, Command] | None = None,
-    ):
-        if len(balls) > MAX_PLAYERS:
-            raise ValueError(f"Maximum of {MAX_PLAYERS} players supported.")
+    """Associa nomes de ações a comandos (Command).
 
-        self.commands = {
-            "quit": Quit(engine),
-            "restart": Restart(engine),
-            "pause": PauseGame(engine),
-        }
+    Todos os ecrãs podem fechar o jogo (quit); o resto são os comandos que
+    cada ecrã lhe dá.
+    """
+
+    def __init__(self, engine, commands: Mapping[str, Command] | None = None):
+        self.commands: dict[str, Command] = {"quit": Quit(engine)}
         if commands is not None:
             self.commands.update(commands)
-        self.player_commands = [
-            {"left": Left(ball), "right": Right(ball), "dive": Dive(ball)}
-            for ball in balls
-        ]
 
-    def handle_input(self, key, player=None):
-        if player is None:
-            return self.commands.get(key)
-        if player < len(self.player_commands):
-            return self.player_commands[player].get(key)
-        return None
+    def handle_input(self, key):
+        return self.commands.get(key)
 
-    def execute(self, key, dt, player=None) -> bool:
-        command = self.handle_input(key, player)
+    def execute(self, key, dt) -> bool:
+        command = self.handle_input(key)
         if command is None:
             return False
         command.execute(dt)
         return True
+
+
+def input_do_jogo(estado) -> InputHandler:
+    """O handler da partida (PlayingState): mover e dive da bola, e ainda
+    restart e pausa, que só fazem sentido aqui."""
+    engine = estado.engine
+    ball = engine.jogo.ball
+    return InputHandler(
+        engine,
+        {
+            "left": Left(ball),
+            "right": Right(ball),
+            "dive": Dive(ball),
+            "restart": Restart(estado),
+            "pause": PauseGame(engine),
+        },
+    )

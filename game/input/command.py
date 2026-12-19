@@ -1,11 +1,8 @@
-from game.core.jogo import PLAYER_SPEED
+from game.constantes import DEFAULT_MAP_PATH, PLAYER_SPEED
 
 
 class Command:
     def execute(self, dt):
-        raise NotImplementedError("Subclasses must implement this method.")
-
-    def undo(self):
         raise NotImplementedError("Subclasses must implement this method.")
 
 
@@ -13,14 +10,9 @@ class MoveCommand(Command):
     def __init__(self, receiver, speed):
         self.receiver = receiver
         self.speed = speed
-        self.last_move = 0.0
 
     def execute(self, dt):
-        self.last_move = self.speed * dt
-        self.receiver.move(self.last_move)
-
-    def undo(self):
-        self.receiver.move(-self.last_move)
+        self.receiver.move(self.speed * dt)
 
 
 class Left(MoveCommand):
@@ -50,12 +42,13 @@ class Quit(Command):
 
 
 class Restart(Command):
+    # O recetor é o PlayingState: a bola nova precisa de comandos novos.
     def __init__(self, receiver):
         self.receiver = receiver
 
     def execute(self, dt):
-        if self.receiver.jogo.ball.dead or self.receiver.jogo.won:
-            
+        jogo = self.receiver.engine.jogo
+        if jogo.ball.dead or jogo.won:
             self.receiver.new_game(countdown=0)
 
 
@@ -71,7 +64,7 @@ class PauseGame(Command):
         if not isinstance(engine.state, PlayingState):
             return
         # Em local, morrer/ganhar já leva ao ecrã de resultado.
-        if not engine.online and (engine.jogo.ball.dead or engine.jogo.won):
+        if not engine.rede.online and (engine.jogo.ball.dead or engine.jogo.won):
             return
         engine.push_state(PauseState(engine))
 
@@ -147,8 +140,6 @@ class StartOnlineGame(Command):
         self.receiver = receiver
 
     def execute(self, dt):
-        if self.receiver.rede is None:
-            raise RuntimeError("No network connection is available.")
         self.receiver.rede.start()
 
 
@@ -187,8 +178,6 @@ class JoinRoom(Command):
     def execute(self, dt):
         from game.menus.online_mode import OnlineModeState
 
-        if self.receiver.rede is None:
-            raise RuntimeError("No network connection is available.")
         self.receiver.rede.join_room(
             self.room_id,
             self.name,
@@ -221,8 +210,6 @@ class BackToRoomList(Command):
     def execute(self, dt):
         from game.menus.room_list import RoomListState
 
-        if self.receiver.rede is None:
-            raise RuntimeError("No network connection is available.")
         self.receiver.rede.leave_room()
         self.receiver.change_state(RoomListState(self.receiver))
 
@@ -250,13 +237,11 @@ class BackToLobby(Command):
         self.receiver = receiver
 
     def execute(self, dt):
-        from game.core.mapa import DEFAULT_MAP_PATH
         from game.menus.lobby import LobbyState
+        from game.rede import RedeLocal
 
-        if self.receiver.rede is not None:
-            self.receiver.rede.close()
-            self.receiver.rede = None
-        self.receiver.online = False
+        self.receiver.rede.close()
+        self.receiver.rede = RedeLocal()
         self.receiver.map_path = DEFAULT_MAP_PATH
         self.receiver.change_state(LobbyState(self.receiver))
 
@@ -266,8 +251,6 @@ class RestartOnlineGame(Command):
         self.receiver = receiver
 
     def execute(self, dt):
-        if self.receiver.rede is None:
-            raise RuntimeError("No network connection is available.")
         self.receiver.rede.restart()
 
 
@@ -279,3 +262,47 @@ class ReturnToOnlineMode(Command):
         from game.menus.online_mode import OnlineModeState
 
         self.receiver.change_state(OnlineModeState(self.receiver))
+
+
+class OpenMapProjects(Command):
+    # Menu principal -> lista de projetos do editor de mapas.
+    def __init__(self, receiver):
+        self.receiver = receiver
+
+    def execute(self, dt):
+        from game.menus.map_projects import MapProjectsState
+
+        self.receiver.change_state(MapProjectsState(self.receiver))
+
+
+class OpenControls(Command):
+    # Menu principal -> ecrã para mudar as teclas do jogador.
+    def __init__(self, receiver):
+        self.receiver = receiver
+
+    def execute(self, dt):
+        from game.menus.controls import ControlsState
+
+        self.receiver.change_state(ControlsState(self.receiver))
+
+
+class NewMapProject(Command):
+    def __init__(self, receiver):
+        self.receiver = receiver
+
+    def execute(self, dt):
+        from game.menus.new_project import NewProjectState
+
+        self.receiver.change_state(NewProjectState(self.receiver))
+
+
+class OpenMapEditor(Command):
+    # Leva o projeto a abrir, por isso é criado no momento (como JoinRoom).
+    def __init__(self, receiver, projeto):
+        self.receiver = receiver
+        self.projeto = projeto
+
+    def execute(self, dt):
+        from game.menus.map_editor import MapEditorState
+
+        self.receiver.change_state(MapEditorState(self.receiver, self.projeto))

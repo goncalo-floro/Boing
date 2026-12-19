@@ -1,10 +1,7 @@
 import math
 
+from game.constantes import BALL_RADIUS, GRAVITY, MAX_FALL_SPEED
 from game.entities.estados_bola import EstadoBola, Morto, Subir
-
-
-GRAVITY = 1500.0
-BALL_RADIUS = 18
 
 
 class Bola:
@@ -62,7 +59,7 @@ class Bola:
         self.x += dx * self.state.horizontal_factor
 
     def apply_gravity(self, dt: float) -> None:
-        self.velocity_y += GRAVITY * dt
+        self.velocity_y = min(self.velocity_y + GRAVITY * dt, MAX_FALL_SPEED)
         self.y += self.velocity_y * dt
 
     def update(self, dt: float) -> None:

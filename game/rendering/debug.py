@@ -2,20 +2,19 @@
 
 import pygame
 
+from game.constantes import (
+    BALL_COLOR,
+    EDGE_COLOR,
+    HITBOX_COLOR,
+    IGNORED_COLOR,
+    LASER_COLOR,
+    PANEL_TEXT,
+    PATH_COLOR,
+    SWEEP_COLOR,
+    VELOCITY_COLOR,
+)
 from game.entities.laser import Laser
-from game.entities.plataforma_inversa import PlataformaInversa
 from game.entities.plataforma_movivel import PlataformaMovivel
-
-
-HITBOX_COLOR = (0, 255, 120)
-EDGE_COLOR = (255, 255, 0)
-LASER_COLOR = (255, 60, 60)
-IGNORED_COLOR = (110, 110, 130)
-SWEEP_COLOR = (80, 200, 255)
-PATH_COLOR = (80, 200, 255)
-BALL_COLOR = (255, 0, 255)
-VELOCITY_COLOR = (255, 160, 0)
-PANEL_TEXT = (230, 235, 245)
 
 
 def desenhar_debug(
@@ -24,7 +23,6 @@ def desenhar_debug(
     jogo,
     fps: float,
     frame_ms: float,
-    extra_linhas: list[str] | None = None,
 ) -> None:
     cam_x, cam_y = jogo.camera_x, jogo.camera_y
 
@@ -68,7 +66,7 @@ def desenhar_debug(
         else:
             pygame.draw.rect(screen, HITBOX_COLOR, rect, 1)
             # Só uma aresta colide: a de baixo na inversa, a de cima nas outras.
-            y = rect.bottom - 1 if isinstance(platform, PlataformaInversa) else rect.top
+            y = rect.bottom - 1 if platform.colide_por_baixo else rect.top
             pygame.draw.line(screen, EDGE_COLOR, (rect.left, y), (rect.right - 1, y), 3)
 
     ball = jogo.ball
@@ -87,7 +85,6 @@ def desenhar_debug(
         f"Match state: {jogo.estado.name}",
         f"Camera: x={cam_x:6.1f}  y={cam_y:6.1f}",
         f"Platforms: {len(jogo.platforms) - destroyed} active, {destroyed} broken",
-        *(extra_linhas or []),
         "Ctrl+Shift+G: hide dev tools",
     ]
     rendered = [font.render(linha, True, PANEL_TEXT) for linha in linhas]

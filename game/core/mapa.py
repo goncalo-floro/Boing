@@ -1,28 +1,39 @@
 import csv
 import hashlib
+import random
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from game.constantes import (
+    BOUNCY_PLATFORM_CODE,
+    DEFAULT_MAP_PATH,
+    INVERTED_PLATFORM_CODE,
+    LASER_CODE,
+    MAPS_DIR,
+    MAX_CODE,
+    MOVING_PLATFORM_CODE,
+    SHARED_PLATFORM_CODE,
+    START_PLATFORM_CODE,
+    VICTORY_CODE,
+)
 from game.entities.laser import Laser
-from game.entities.plataforma_movivel import PlataformaMovivel
 from game.entities.plataforma import Plataforma
 from game.entities.plataforma_inicial import PlataformaInicial
 from game.entities.plataforma_inversa import PlataformaInversa
+from game.entities.plataforma_movivel import PlataformaMovivel
+from game.entities.plataforma_partivel import PlataformaPartivel
 from game.entities.plataforma_saltitante import PlataformaSaltitante
 from game.entities.plataforma_vitoria import PlataformaVitoria
 
-
-SHARED_PLATFORM_CODE = 16
-START_PLATFORM_CODE = -1
-VICTORY_CODE = 17
-LASER_CODE = 18
-BOUNCY_PLATFORM_CODE = 19
-MOVING_PLATFORM_CODE = 20
-INVERTED_PLATFORM_CODE = 21
-MAX_CODE = INVERTED_PLATFORM_CODE
-MAPS_DIR = Path(__file__).resolve().parents[2] / "maps"
-DEFAULT_MAP_PATH = MAPS_DIR / "default.csv"
+PLATAFORMAS_ESPECIAIS: dict[int, type[Plataforma]] = {
+    SHARED_PLATFORM_CODE: Plataforma,
+    START_PLATFORM_CODE: PlataformaInicial,
+    VICTORY_CODE: PlataformaVitoria,
+    LASER_CODE: Laser,
+    BOUNCY_PLATFORM_CODE: PlataformaSaltitante,
+    INVERTED_PLATFORM_CODE: PlataformaInversa,
+}
 
 
 @dataclass(frozen=True)
@@ -130,6 +141,7 @@ def ler_mapa(
     *,
     deslocamento_y: int = 0,
     margem_plataforma: int = 0,
+    rng: random.Random | None = None,
 ) -> list[Plataforma]:
     if not dados or not dados[0]:
         raise ValueError("O mapa não pode estar vazio.")
@@ -159,29 +171,14 @@ def ler_mapa(
             x = coluna * largura_celula + margem_plataforma
             y = deslocamento_y + linha * altura_celula
             largura = largura_celula - margem_plataforma * 2
-            if mascara == START_PLATFORM_CODE:
-                plataforma = PlataformaInicial(x, y, largura)
-            elif mascara == INVERTED_PLATFORM_CODE:
-                plataforma = PlataformaInversa(x, y, largura)
-            elif mascara == LASER_CODE:
-                plataforma = Laser(x, y, largura)
-            elif mascara == VICTORY_CODE:
-                plataforma = PlataformaVitoria(x, y, largura)
-            elif mascara == BOUNCY_PLATFORM_CODE:
-                plataforma = PlataformaSaltitante(x, y, largura)
-            elif mascara == MOVING_PLATFORM_CODE:
+            if mascara == MOVING_PLATFORM_CODE:
                 celulas_moveis.append((linha, coluna))
                 continue
+            classe = PLATAFORMAS_ESPECIAIS.get(mascara)
+            if classe is None:
+                plataformas.append(PlataformaPartivel(x, y, largura, mascara))
             else:
-                partilhada = mascara == SHARED_PLATFORM_CODE
-                plataforma = Plataforma(
-                    x,
-                    y,
-                    largura,
-                    15 if partilhada else mascara,
-                    shared=partilhada,
-                )
-            plataformas.append(plataforma)
+                plataformas.append(classe(x, y, largura))
 
     for caminho in _agrupar_caminhos_moveis(celulas_moveis):
         posicoes = [
@@ -191,16 +188,31 @@ def ler_mapa(
             )
             for linha, coluna in caminho
         ]
-        plataformas.append(PlataformaMovivel(posicoes, largura))
+        plataformas.append(PlataformaMovivel(posicoes, largura, rng=rng))
 
     return plataformas
 
 
-def _agrupar_caminhos_moveis(
+def plataforma_de_inicio(plataformas: Sequence[Plataforma]) -> Plataforma:
+    """Onde a bola começa: a casa -1 ou, sem ela, a plataforma comum mais baixa.
+
+    Usada pelo jogo e pelo editor de mapas, para os dois seguirem as mesmas regras.
+    """
+    definidas = [p for p in plataformas if p.inicial]
+    if len(definidas) > 1:
+        raise ValueError("O mapa só pode ter uma plataforma inicial (-1).")
+    candidatas = definidas or [p for p in plataformas if p.pode_comecar]
+    if not candidatas:
+        raise ValueError("O mapa não tem uma plataforma comum para iniciar.")
+    return max(candidatas, key=lambda p: p.y)
+
+
+def componentes_moveis(
     celulas: Sequence[tuple[int, int]],
-) -> list[tuple[tuple[int, int], ...]]:
+) -> list[set[tuple[int, int]]]:
+    """Grupos de casas 20 que se tocam (cada grupo é um caminho)."""
     restantes = set(celulas)
-    caminhos = []
+    componentes = []
     while restantes:
         inicio = restantes.pop()
         componente = {inicio}
@@ -218,19 +230,34 @@ def _agrupar_caminhos_moveis(
                     restantes.remove(vizinho)
                     componente.add(vizinho)
                     pendentes.append(vizinho)
+        componentes.append(componente)
+    return componentes
 
+
+def caminho_movel_invalido(componente: set[tuple[int, int]]) -> str | None:
+    """Porque é que este grupo de casas 20 não é um caminho válido (ou None)."""
+    if len(componente) < 2:
+        return "Cada caminho móvel precisa de pelo menos 2 casas."
+    if len({linha for linha, _ in componente}) == 1:
+        return None
+    if len({coluna for _, coluna in componente}) == 1:
+        return None
+    return "Cada caminho móvel tem de ser uma linha reta horizontal ou vertical."
+
+
+def _agrupar_caminhos_moveis(
+    celulas: Sequence[tuple[int, int]],
+) -> list[tuple[tuple[int, int], ...]]:
+    caminhos = []
+    for componente in componentes_moveis(celulas):
+        erro = caminho_movel_invalido(componente)
+        if erro is not None:
+            raise ValueError(erro)
         linhas = {linha for linha, _ in componente}
-        colunas = {coluna for _, coluna in componente}
-        if len(componente) < 2:
-            raise ValueError("Cada caminho móvel precisa de pelo menos 2 casas.")
         if len(linhas) == 1:
             caminho = tuple(sorted(componente, key=lambda celula: celula[1]))
-        elif len(colunas) == 1:
-            caminho = tuple(sorted(componente))
         else:
-            raise ValueError(
-                "Cada caminho móvel tem de ser uma linha reta horizontal ou vertical."
-            )
+            caminho = tuple(sorted(componente))
         caminhos.append(caminho)
 
     return caminhos

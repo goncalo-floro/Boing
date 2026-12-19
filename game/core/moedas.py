@@ -1,12 +1,6 @@
 import json
-from pathlib import Path
 
-
-COINS_PATH = Path(__file__).resolve().parents[2] / "coins.json"
-# Contadas a partir do último lugar: último 1, penúltimo 2, antepenúltimo 3,
-# e o 1.º com 4 jogadores 5. Assim jogar com mais gente dá mais moedas.
-# (O modo local não dá moedas.)
-COMPETITION_REWARDS_FROM_LAST = (1, 2, 3, 5)
+from game.constantes import COINS_PATH, COMPETITION_REWARDS_FROM_LAST
 
 
 def carregar_moedas() -> int:
