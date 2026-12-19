@@ -5,7 +5,6 @@ import pygame
 from pygame._sdl2 import controller
 
 from game.constantes import (
-    CONTROLLER_DEADZONE,
     COUNTDOWN_SECONDS,
     DEFAULT_MAP_PATH,
     FPS,
@@ -14,7 +13,6 @@ from game.constantes import (
 )
 from game.core.controlos import Controlos
 from game.core.jogo import Jogo
-from game.input.input_handler import input_do_jogo
 from game.menus.estado import Estado
 from game.menus.jogo import PlayingState
 from game.menus.lobby import LobbyState
@@ -131,7 +129,6 @@ class EnginePygame:
         self.jogo = Jogo(self.map_path, countdown=countdown, seed=self.rede.seed)
         if self.rede.player_id is not None:
             self.jogo.ball.color = PLAYER_COLORS[self.rede.player_id - 1]
-        self.input_handler = input_do_jogo(self, self.jogo.ball)
 
     def start_online(self) -> None:
         self.rede.close()
@@ -144,7 +141,6 @@ class EnginePygame:
         jogo = Jogo(map_path)
         self.map_path = map_path
         self.jogo = jogo
-        self.input_handler = input_do_jogo(self, self.jogo.ball)
         self.change_state(PlayingState(self, initialize_game=False))
 
     def run(self) -> None:
@@ -165,60 +161,6 @@ class EnginePygame:
             for i in range(controller.get_count())
             if controller.is_controller(i)
         ]
-
-    def _process_events(self, dt: float, eventos: list[pygame.event.Event]) -> None:
-        state_at_start = self.state
-        for event in eventos:
-            if event.type == pygame.QUIT:
-                self.input_handler.execute("quit", dt)
-            elif event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_ESCAPE:
-                    self.input_handler.execute("pause", dt)
-                elif (
-                    not self.rede.online
-                    and event.key == pygame.K_g
-                    and event.mod & pygame.KMOD_CTRL
-                    and event.mod & pygame.KMOD_SHIFT
-                ):
-                    self.debug = not self.debug
-                elif event.key == pygame.K_r:
-                    self.input_handler.execute("restart", dt)
-                elif self.jogo.running and event.key == self.controlos.teclas["dive"]:
-                    self.input_handler.execute("dive", dt)
-            elif event.type == pygame.CONTROLLERBUTTONDOWN:
-                if event.button == pygame.CONTROLLER_BUTTON_START:
-                    if self.jogo.ball.dead or self.jogo.won:
-                        self.input_handler.execute("restart", dt)
-                    else:
-                        self.input_handler.execute("pause", dt)
-                elif event.button == pygame.CONTROLLER_BUTTON_A and self.jogo.running:
-                    self.input_handler.execute("dive", dt)
-            if self.state is not state_at_start:
-                return  
-
-    def _process_input(self, dt: float) -> None:
-        keys = pygame.key.get_pressed()
-        for action in ("left", "right"):
-            if keys[self.controlos.teclas[action]]:
-                self.input_handler.execute(action, dt)
-
-    def _process_controllers(self, dt: float) -> None:
-        # Qualquer comando ligado controla a bola.
-        for pad in self.controllers:
-            x = pad.get_axis(pygame.CONTROLLER_AXIS_LEFTX)
-
-            if x < -CONTROLLER_DEADZONE or pad.get_button(
-                pygame.CONTROLLER_BUTTON_DPAD_LEFT
-            ):
-                action = "left"
-            elif x > CONTROLLER_DEADZONE or pad.get_button(
-                pygame.CONTROLLER_BUTTON_DPAD_RIGHT
-            ):
-                action = "right"
-            else:
-                continue
-
-            self.input_handler.execute(action, dt)
 
     def _draw(self, tempo: float, show_countdown: bool = True) -> None:
         limpar_ecra(self.screen)
