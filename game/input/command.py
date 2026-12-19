@@ -42,12 +42,13 @@ class Quit(Command):
 
 
 class Restart(Command):
+    # O recetor é o PlayingState: a bola nova precisa de comandos novos.
     def __init__(self, receiver):
         self.receiver = receiver
 
     def execute(self, dt):
-        if self.receiver.jogo.ball.dead or self.receiver.jogo.won:
-            
+        jogo = self.receiver.engine.jogo
+        if jogo.ball.dead or jogo.won:
             self.receiver.new_game(countdown=0)
 
 

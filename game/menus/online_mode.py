@@ -5,15 +5,13 @@ from game.input.command import (
     EnterOnlineGame,
     StartOnlineGame,
 )
-from game.input.input_handler import InputHandler
 from game.menus.estado import Estado
 from game.rendering.desenho import desenhar_lobby_online
 
 
 class OnlineModeState(Estado):
     def __init__(self, engine) -> None:
-        super().__init__(engine)
-        engine.input_handler = InputHandler(
+        super().__init__(
             engine,
             {
                 "start_online": StartOnlineGame(engine),
@@ -22,42 +20,26 @@ class OnlineModeState(Estado):
             },
         )
 
-    def update(self, dt: float, eventos: list[pygame.event.Event]) -> None:
+    def on_event(self, event: pygame.event.Event, dt: float) -> None:
         engine = self.engine
-        for event in eventos:
-            if event.type == pygame.QUIT:
-                engine.input_handler.execute("quit", dt)
-            elif event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
-                engine.input_handler.execute("back_to_rooms", dt)
-            elif (
-                (
-                    event.type == pygame.MOUSEBUTTONDOWN
-                    and event.button == 1
-                    and engine.start_button.collidepoint(event.pos)
-                )
-                or (
-                    event.type == pygame.MOUSEBUTTONDOWN
-                    and event.button == 1
-                    and engine.online_back_button.collidepoint(event.pos)
-                )
-                or (event.type == pygame.KEYDOWN and event.key == pygame.K_RETURN)
-                or (
-                    event.type == pygame.CONTROLLERBUTTONDOWN
-                    and event.button == pygame.CONTROLLER_BUTTON_START
-                )
-            ):
-                if (
-                    event.type == pygame.MOUSEBUTTONDOWN
-                    and engine.online_back_button.collidepoint(event.pos)
-                ):
-                    engine.input_handler.execute("back_to_rooms", dt)
-                else:
-                    engine.input_handler.execute("start_online", dt)
-            if engine.state is not self:
-                return
+        if event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_ESCAPE:
+                self.input_handler.execute("back_to_rooms", dt)
+            elif event.key == pygame.K_RETURN:
+                self.input_handler.execute("start_online", dt)
+        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            if engine.online_back_button.collidepoint(event.pos):
+                self.input_handler.execute("back_to_rooms", dt)
+            elif engine.start_button.collidepoint(event.pos):
+                self.input_handler.execute("start_online", dt)
+        elif event.type == pygame.CONTROLLERBUTTONDOWN:
+            if event.button == pygame.CONTROLLER_BUTTON_START:
+                self.input_handler.execute("start_online", dt)
 
+    def on_update(self, dt: float) -> None:
+        engine = self.engine
         if engine.rede.started:
-            engine.input_handler.execute("enter_online_game", dt)
+            self.input_handler.execute("enter_online_game", dt)
 
     def draw(self) -> None:
         engine = self.engine

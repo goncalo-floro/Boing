@@ -24,7 +24,6 @@ from game.constantes import (
 from game.core.projeto_mapa import ALL_PLAYERS, MODES, Problemas, ProjetoMapa
 from game.input.command import OpenMapProjects
 from game.input.editor_commands import CommandHistory, PaintCell, ResizeMap, Stroke
-from game.input.input_handler import InputHandler
 from game.menus.estado import Estado
 from game.rendering.editor import desenhar_editor
 from game.rendering.janela import rato
@@ -71,7 +70,10 @@ class MapEditorState(Estado):
     """
 
     def __init__(self, engine, projeto: ProjetoMapa) -> None:
-        super().__init__(engine)
+        super().__init__(
+            engine,
+            {"back_to_projects": OpenMapProjects(engine)},
+        )
         self.projeto = projeto
         self.view = 0  # índice do jogador da vista (0-3)
         self.tool = 0
@@ -93,10 +95,6 @@ class MapEditorState(Estado):
         self._problemas: Problemas | None = None
         self._layout(engine.screen)
         self._clamp_scroll()
-        engine.input_handler = InputHandler(
-            engine,
-            {"back_to_projects": OpenMapProjects(engine)},
-        )
 
     def exit(self) -> None:
         _set_cursor(pygame.SYSTEM_CURSOR_ARROW)
@@ -345,56 +343,51 @@ class MapEditorState(Estado):
         # Não guarda sozinho: com alterações por guardar avisa, e só sai
         # (perdendo-as) se carregar Back outra vez.
         if not self.dirty or self.leave_unsaved:
-            self.engine.input_handler.execute("back_to_projects", dt)
+            self.input_handler.execute("back_to_projects", dt)
             return
         self.leave_unsaved = True
         self._say("Unsaved changes! Back again to leave without saving", ERROR_COLOR)
 
     # --- Ciclo --------------------------------------------------------------
 
-    def update(self, dt: float, eventos: list[pygame.event.Event]) -> None:
-        engine = self.engine
-        for event in eventos:
-            if event.type == pygame.QUIT:
-                engine.input_handler.execute("quit", dt)
-            elif event.type == pygame.KEYDOWN:
-                self._key(event, dt)
-            elif event.type == pygame.MOUSEBUTTONDOWN:
-                self._mouse_down(event, dt)
-            elif event.type == pygame.MOUSEBUTTONUP:
-                if event.button in (1, 3):
-                    self.dragging = False
-                if self.stroke is not None and event.button == self.stroke_button:
-                    if self.stroke.commands:
-                        self.history.add(self.stroke)
-                    self.stroke = None
-                    self.last_cell = None
-            elif event.type == pygame.MOUSEMOTION and self.dragging:
-                self.scroll_x -= event.rel[0]
-                self.scroll_y -= event.rel[1]
+    def on_event(self, event: pygame.event.Event, dt: float) -> None:
+        if event.type == pygame.KEYDOWN:
+            self._key(event, dt)
+        elif event.type == pygame.MOUSEBUTTONDOWN:
+            self._mouse_down(event, dt)
+        elif event.type == pygame.MOUSEBUTTONUP:
+            if event.button in (1, 3):
+                self.dragging = False
+            if self.stroke is not None and event.button == self.stroke_button:
+                if self.stroke.commands:
+                    self.history.add(self.stroke)
+                self.stroke = None
+                self.last_cell = None
+        elif event.type == pygame.MOUSEMOTION and self.dragging:
+            self.scroll_x -= event.rel[0]
+            self.scroll_y -= event.rel[1]
+            self._clamp_scroll()
+        elif event.type == pygame.MOUSEMOTION and self.stroke is not None:
+            cell = self.cell_at(event.pos)
+            if cell is not None:
+                self._paint(cell, self.stroke_button)
+            else:
+                self.last_cell = None
+        elif event.type == pygame.MOUSEWHEEL:
+            mouse = rato()
+            if pygame.key.get_mods() & pygame.KMOD_CTRL:
+                self._set_zoom(1 if event.y > 0 else -1, mouse)
+            elif self.grid_area.collidepoint(mouse):
+                horizontal = pygame.key.get_mods() & pygame.KMOD_SHIFT
+                dx = event.x * self.cell_w
+                dy = -event.y * self.cell_h
+                if horizontal:
+                    dx, dy = -event.y * self.cell_w, 0
+                self.scroll_x += dx
+                self.scroll_y += dy
                 self._clamp_scroll()
-            elif event.type == pygame.MOUSEMOTION and self.stroke is not None:
-                cell = self.cell_at(event.pos)
-                if cell is not None:
-                    self._paint(cell, self.stroke_button)
-                else:
-                    self.last_cell = None
-            elif event.type == pygame.MOUSEWHEEL:
-                mouse = rato()
-                if pygame.key.get_mods() & pygame.KMOD_CTRL:
-                    self._set_zoom(1 if event.y > 0 else -1, mouse)
-                elif self.grid_area.collidepoint(mouse):
-                    horizontal = pygame.key.get_mods() & pygame.KMOD_SHIFT
-                    dx = event.x * self.cell_w
-                    dy = -event.y * self.cell_h
-                    if horizontal:
-                        dx, dy = -event.y * self.cell_w, 0
-                    self.scroll_x += dx
-                    self.scroll_y += dy
-                    self._clamp_scroll()
-            if engine.state is not self:
-                return
 
+    def on_update(self, dt: float) -> None:
         keys = pygame.key.get_pressed()
         dx = keys[pygame.K_RIGHT] - keys[pygame.K_LEFT]
         dy = keys[pygame.K_DOWN] - keys[pygame.K_UP]

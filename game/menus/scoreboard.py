@@ -6,18 +6,13 @@ from game.core.moedas import (
     recompensa_coop,
 )
 from game.input.command import BackToLobby, RestartOnlineGame, ReturnToOnlineMode
-from game.input.input_handler import InputHandler
 from game.menus.estado import Estado
 from game.rendering.desenho import desenhar_scoreboard
 
 
 class ScoreboardState(Estado):
     def __init__(self, engine) -> None:
-        super().__init__(engine)
-        self.coins_earned = self._recompensa()
-        if self.coins_earned:
-            adicionar_moedas(self.coins_earned)
-        engine.input_handler = InputHandler(
+        super().__init__(
             engine,
             {
                 "restart_online": RestartOnlineGame(engine),
@@ -25,6 +20,9 @@ class ScoreboardState(Estado):
                 "back_to_lobby": BackToLobby(engine),
             },
         )
+        self.coins_earned = self._recompensa()
+        if self.coins_earned:
+            adicionar_moedas(self.coins_earned)
 
     def _recompensa(self) -> int:
         rede = self.engine.rede
@@ -40,33 +38,29 @@ class ScoreboardState(Estado):
             len(lugares),
         )
 
-    def update(self, dt: float, eventos: list[pygame.event.Event]) -> None:
+    def on_event(self, event: pygame.event.Event, dt: float) -> None:
         engine = self.engine
-        for event in eventos:
-            if event.type == pygame.QUIT:
-                engine.input_handler.execute("quit", dt)
-            elif event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_ESCAPE:
-                    engine.input_handler.execute("back_to_lobby", dt)
-                elif event.key == pygame.K_RETURN:
-                    engine.input_handler.execute("restart_online", dt)
-            elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                if engine.scoreboard_retry_button.collidepoint(event.pos):
-                    engine.input_handler.execute("restart_online", dt)
-                elif engine.scoreboard_back_button.collidepoint(event.pos):
-                    engine.input_handler.execute("back_to_lobby", dt)
-            elif event.type == pygame.CONTROLLERBUTTONDOWN:
-                if event.button == pygame.CONTROLLER_BUTTON_START:
-                    engine.input_handler.execute("restart_online", dt)
-                elif event.button == pygame.CONTROLLER_BUTTON_B:
-                    engine.input_handler.execute("back_to_lobby", dt)
+        if event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_ESCAPE:
+                self.input_handler.execute("back_to_lobby", dt)
+            elif event.key == pygame.K_RETURN:
+                self.input_handler.execute("restart_online", dt)
+        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            if engine.scoreboard_retry_button.collidepoint(event.pos):
+                self.input_handler.execute("restart_online", dt)
+            elif engine.scoreboard_back_button.collidepoint(event.pos):
+                self.input_handler.execute("back_to_lobby", dt)
+        elif event.type == pygame.CONTROLLERBUTTONDOWN:
+            if event.button == pygame.CONTROLLER_BUTTON_START:
+                self.input_handler.execute("restart_online", dt)
+            elif event.button == pygame.CONTROLLER_BUTTON_B:
+                self.input_handler.execute("back_to_lobby", dt)
 
-            if engine.state is not self:
-                return
-
+    def on_update(self, dt: float) -> None:
+        engine = self.engine
         # Quando alguém carrega "Play again", a Rede volta ao lobby.
         if not engine.rede.started:
-            engine.input_handler.execute("return_online", dt)
+            self.input_handler.execute("return_online", dt)
 
     def draw(self) -> None:
         engine = self.engine

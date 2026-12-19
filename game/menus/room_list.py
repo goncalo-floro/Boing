@@ -20,7 +20,6 @@ from game.input.command import (
     JoinRoom,
     RefreshRoomList,
 )
-from game.input.input_handler import InputHandler
 from game.menus.estado import Estado
 from game.rede import Sala
 from game.rendering.desenho import desenhar_lista_salas
@@ -47,14 +46,7 @@ class RoomListState(Estado):
     """
 
     def __init__(self, engine) -> None:
-        super().__init__(engine)
-        # Lê-se a pasta uma vez ao abrir o menu, não em cada frame.
-        self.maps = mapas_disponiveis()
-        self.rooms: list[Sala] = []
-        self.room_rects: list[pygame.Rect] = []
-        self.refreshed_at = 0.0
-        self.next_refresh = 0.0
-        engine.input_handler = InputHandler(
+        super().__init__(
             engine,
             {
                 "create_room": CreateRoom(engine),
@@ -62,6 +54,12 @@ class RoomListState(Estado):
                 "refresh_rooms": RefreshRoomList(self),
             },
         )
+        # Lê-se a pasta uma vez ao abrir o menu, não em cada frame.
+        self.maps = mapas_disponiveis()
+        self.rooms: list[Sala] = []
+        self.room_rects: list[pygame.Rect] = []
+        self.refreshed_at = 0.0
+        self.next_refresh = 0.0
 
     def enter(self) -> None:
         self.refresh()
@@ -77,36 +75,32 @@ class RoomListState(Estado):
         self.refreshed_at = time.perf_counter()
         self.next_refresh = self.refreshed_at + REFRESH_INTERVAL
 
-    def update(self, dt: float, eventos: list[pygame.event.Event]) -> None:
+    def on_event(self, event: pygame.event.Event, dt: float) -> None:
         engine = self.engine
-        if time.perf_counter() >= self.next_refresh:
-            engine.input_handler.execute("refresh_rooms", dt)
+        if event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_ESCAPE:
+                self.input_handler.execute("back_to_lobby", dt)
+            elif event.key == pygame.K_c:
+                self.input_handler.execute("create_room", dt)
+            elif event.key == pygame.K_r:
+                self.input_handler.execute("refresh_rooms", dt)
+            elif pygame.K_1 <= event.key <= pygame.K_9:
+                self._join(event.key - pygame.K_1, dt)
+        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            if engine.create_room_button.collidepoint(event.pos):
+                self.input_handler.execute("create_room", dt)
+            elif engine.refresh_rooms_button.collidepoint(event.pos):
+                self.input_handler.execute("refresh_rooms", dt)
+            elif engine.room_list_back_button.collidepoint(event.pos):
+                self.input_handler.execute("back_to_lobby", dt)
+            else:
+                for index, rect in enumerate(self.room_rects):
+                    if rect.collidepoint(event.pos):
+                        self._join(index, dt)
 
-        for event in eventos:
-            if event.type == pygame.QUIT:
-                engine.input_handler.execute("quit", dt)
-            elif event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_ESCAPE:
-                    engine.input_handler.execute("back_to_lobby", dt)
-                elif event.key == pygame.K_c:
-                    engine.input_handler.execute("create_room", dt)
-                elif event.key == pygame.K_r:
-                    engine.input_handler.execute("refresh_rooms", dt)
-                elif pygame.K_1 <= event.key <= pygame.K_9:
-                    self._join(event.key - pygame.K_1, dt)
-            elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                if engine.create_room_button.collidepoint(event.pos):
-                    engine.input_handler.execute("create_room", dt)
-                elif engine.refresh_rooms_button.collidepoint(event.pos):
-                    engine.input_handler.execute("refresh_rooms", dt)
-                elif engine.room_list_back_button.collidepoint(event.pos):
-                    engine.input_handler.execute("back_to_lobby", dt)
-                else:
-                    for index, rect in enumerate(self.room_rects):
-                        if rect.collidepoint(event.pos):
-                            self._join(index, dt)
-            if engine.state is not self:
-                return
+    def on_update(self, dt: float) -> None:
+        if time.perf_counter() >= self.next_refresh:
+            self.input_handler.execute("refresh_rooms", dt)
 
     def draw(self) -> None:
         engine = self.engine
@@ -136,7 +130,7 @@ class RoomListState(Estado):
         # pedido. Se já não der, a lista é atualizada.
         sala = self.engine.rede.find_room(self.rooms[index].room_id)
         if sala is None or not self._joinable(sala):
-            self.engine.input_handler.execute("refresh_rooms", dt)
+            self.input_handler.execute("refresh_rooms", dt)
             return
         mapa = local_map(self.maps, sala)
         if mapa is None:

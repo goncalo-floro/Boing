@@ -34,16 +34,18 @@ class InputHandler:
         return True
 
 
-def input_do_jogo(engine, ball) -> InputHandler:
-    """O handler da partida: mover e dive da bola, e ainda restart e pausa,
-    que só fazem sentido aqui."""
+def input_do_jogo(estado) -> InputHandler:
+    """O handler da partida (PlayingState): mover e dive da bola, e ainda
+    restart e pausa, que só fazem sentido aqui."""
+    engine = estado.engine
+    ball = engine.jogo.ball
     return InputHandler(
         engine,
         {
             "left": Left(ball),
             "right": Right(ball),
             "dive": Dive(ball),
-            "restart": Restart(engine),
+            "restart": Restart(estado),
             "pause": PauseGame(engine),
         },
     )
