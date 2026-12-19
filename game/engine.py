@@ -14,12 +14,12 @@ from game.constantes import (
 )
 from game.core.controlos import Controlos
 from game.core.jogo import Jogo
-from game.input.input_handler import InputHandler
+from game.input.input_handler import input_do_jogo
 from game.menus.estado import Estado
 from game.menus.jogo import PlayingState
 from game.menus.lobby import LobbyState
 from game.menus.room_list import RoomListState
-from game.rede import Rede
+from game.rede import Rede, RedeLocal
 from game.rendering.debug import desenhar_debug
 from game.rendering.janela import Janela
 from game.rendering.desenho import (
@@ -48,11 +48,10 @@ class EnginePygame:
         self.frame_ms = 0.0
         controller.init()
         self.controllers: list[controller.Controller] = []
-        self.controller_players: dict[int, int] = {}
         self.controlos = Controlos.carregar()
         self.running = True
-        self.online = False
-        self.rede: Rede | None = None
+        # Em local, RedeLocal (Null Object); em online, a Rede verdadeira.
+        self.rede: Rede | RedeLocal = RedeLocal()
         self.map_path: str | Path = DEFAULT_MAP_PATH
         self.online_button = pygame.Rect(0, 0, 250, 58)
         self.online_button.center = (WORLD_WIDTH // 2, 240)
@@ -129,41 +128,35 @@ class EnginePygame:
         self.state.resume()
 
     def new_game(self, countdown: float = COUNTDOWN_SECONDS) -> None:
-        seed = self.rede.seed if self.online and self.rede is not None else None
-        self.jogo = Jogo(self.map_path, countdown=countdown, seed=seed)
-        if self.rede is not None and self.rede.player_id is not None:
+        self.jogo = Jogo(self.map_path, countdown=countdown, seed=self.rede.seed)
+        if self.rede.player_id is not None:
             self.jogo.ball.color = PLAYER_COLORS[self.rede.player_id - 1]
-        self.input_handler = InputHandler([self.jogo.ball], self)
+        self.input_handler = input_do_jogo(self, self.jogo.ball)
 
     def start_online(self) -> None:
-        if self.rede is not None:
-            self.rede.close()
-            self.rede = None
+        self.rede.close()
+        self.rede = RedeLocal()  # se Rede() falhar, continua-se em local
         self.rede = Rede()
-        self.online = True
         self.map_path = DEFAULT_MAP_PATH
         self.change_state(RoomListState(self))
 
     def start_local_game(self, map_path: str | Path) -> None:
         jogo = Jogo(map_path)
-        self.online = False
         self.map_path = map_path
         self.jogo = jogo
-        self.input_handler = InputHandler([self.jogo.ball], self)
+        self.input_handler = input_do_jogo(self, self.jogo.ball)
         self.change_state(PlayingState(self, initialize_game=False))
 
     def run(self) -> None:
         while self.running:
             self.frame_ms = self.clock.tick(FPS)
             dt = min(self.frame_ms / 1000, 0.033)
-            if self.rede is not None:
-                self.rede.update()
+            self.rede.update()
             self.state.update(dt, self._ler_eventos())
             self.state.draw()
             self.janela.apresentar()
 
-        if self.rede is not None:
-            self.rede.close()
+        self.rede.close()
         pygame.quit()
 
     def _refresh_controllers(self) -> None:
@@ -172,11 +165,6 @@ class EnginePygame:
             for i in range(controller.get_count())
             if controller.is_controller(i)
         ]
-        # Os eventos dos comandos trazem o instance_id; isto diz de que jogador é.
-        self.controller_players = {
-            pad.as_joystick().get_instance_id(): player
-            for player, pad in enumerate(self.controllers)
-        }
 
     def _process_events(self, dt: float, eventos: list[pygame.event.Event]) -> None:
         state_at_start = self.state
@@ -187,7 +175,7 @@ class EnginePygame:
                 if event.key == pygame.K_ESCAPE:
                     self.input_handler.execute("pause", dt)
                 elif (
-                    not self.online
+                    not self.rede.online
                     and event.key == pygame.K_g
                     and event.mod & pygame.KMOD_CTRL
                     and event.mod & pygame.KMOD_SHIFT
@@ -195,10 +183,8 @@ class EnginePygame:
                     self.debug = not self.debug
                 elif event.key == pygame.K_r:
                     self.input_handler.execute("restart", dt)
-                elif self.jogo.running:
-                    player = self.controlos.jogador_do_dive(event.key)
-                    if player is not None:
-                        self.input_handler.execute("dive", dt, player)
+                elif self.jogo.running and event.key == self.controlos.teclas["dive"]:
+                    self.input_handler.execute("dive", dt)
             elif event.type == pygame.CONTROLLERBUTTONDOWN:
                 if event.button == pygame.CONTROLLER_BUTTON_START:
                     if self.jogo.ball.dead or self.jogo.won:
@@ -206,21 +192,19 @@ class EnginePygame:
                     else:
                         self.input_handler.execute("pause", dt)
                 elif event.button == pygame.CONTROLLER_BUTTON_A and self.jogo.running:
-                    player = self.controller_players.get(event.instance_id)
-                    if player is not None:
-                        self.input_handler.execute("dive", dt, player)
+                    self.input_handler.execute("dive", dt)
             if self.state is not state_at_start:
                 return  
 
     def _process_input(self, dt: float) -> None:
         keys = pygame.key.get_pressed()
-        for player, teclas in enumerate(self.controlos.teclas):
-            for action in ("left", "right"):
-                if keys[teclas[action]]:
-                    self.input_handler.execute(action, dt, player)
+        for action in ("left", "right"):
+            if keys[self.controlos.teclas[action]]:
+                self.input_handler.execute(action, dt)
 
     def _process_controllers(self, dt: float) -> None:
-        for player, pad in enumerate(self.controllers):
+        # Qualquer comando ligado controla a bola.
+        for pad in self.controllers:
             x = pad.get_axis(pygame.CONTROLLER_AXIS_LEFTX)
 
             if x < -CONTROLLER_DEADZONE or pad.get_button(
@@ -234,7 +218,7 @@ class EnginePygame:
             else:
                 continue
 
-            self.input_handler.execute(action, dt, player)
+            self.input_handler.execute(action, dt)
 
     def _draw(self, tempo: float, show_countdown: bool = True) -> None:
         limpar_ecra(self.screen)
@@ -245,25 +229,23 @@ class EnginePygame:
                 self.jogo.camera_y,
                 self.jogo.camera_x,
             )
-        if self.rede is not None:
-            for pid, fantasma in self.rede.others.items():
-                if not fantasma.dead:
-                    desenhar_fantasma(
-                        self.screen,
-                        fantasma.draw_x,
-                        fantasma.draw_y,
-                        PLAYER_COLORS[pid - 1],
-                        self.jogo.camera_y,
-                        camera_x=self.jogo.camera_x,
-                        diving=fantasma.diving,
-                    )
-        for ball in self.jogo.balls:
-            desenhar_bola(
-                self.screen,
-                ball,
-                self.jogo.camera_y,
-                self.jogo.camera_x,
-            )
+        for pid, fantasma in self.rede.others.items():
+            if not fantasma.dead:
+                desenhar_fantasma(
+                    self.screen,
+                    fantasma.draw_x,
+                    fantasma.draw_y,
+                    PLAYER_COLORS[pid - 1],
+                    self.jogo.camera_y,
+                    camera_x=self.jogo.camera_x,
+                    diving=fantasma.diving,
+                )
+        desenhar_bola(
+            self.screen,
+            self.jogo.ball,
+            self.jogo.camera_y,
+            self.jogo.camera_x,
+        )
         desenhar_seta_vitoria(
             self.screen,
             self.jogo.platforms,
@@ -277,12 +259,12 @@ class EnginePygame:
             self.jogo.ball.dead,
             self.jogo.won,
             self.font,
-            waiting_for_players=self.online,
+            waiting_for_players=self.rede.online,
         )
         match_text = self.jogo.estado.hud_text()
         if show_countdown and match_text is not None:
             desenhar_contagem(self.screen, self.big_font, match_text)
-        if self.debug and not self.online:
+        if self.debug and not self.rede.online:
             desenhar_debug(
                 self.screen,
                 self.debug_font,

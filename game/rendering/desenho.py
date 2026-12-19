@@ -13,11 +13,7 @@ from game.constantes import (
 )
 from game.entities.bola import Bola
 from game.entities.estados_bola import Diving
-from game.entities.laser import Laser
-from game.entities.plataforma_movivel import PlataformaMovivel
 from game.entities.plataforma import Plataforma
-from game.entities.plataforma_inversa import PlataformaInversa
-from game.entities.plataforma_saltitante import PlataformaSaltitante
 from game.entities.plataforma_vitoria import PlataformaVitoria
 from game.rendering.janela import rato
 
@@ -54,7 +50,8 @@ def desenhar_plataforma(
     camera_y: float,
     camera_x: float = 0.0,
 ) -> None:
-    if platform.destroyed:
+    # Partida, ou só de outros jogadores (as não partíveis existem para todos).
+    if platform.destroyed or not platform.player_mask & 1:
         return
 
     platform_rect = pygame.Rect(
@@ -63,25 +60,8 @@ def desenhar_plataforma(
         platform.width,
         platform.height,
     )
-    if isinstance(platform, Laser):
-        sprite = "laser"
-    elif isinstance(platform, PlataformaVitoria):
-        sprite = "victory"
-    elif isinstance(platform, PlataformaSaltitante):
-        sprite = "jumper"
-    elif isinstance(platform, PlataformaInversa):
-        sprite = "inverse"
-    elif isinstance(platform, PlataformaMovivel):
-        sprite = "moving"
-    elif platform.shared:
-        # Partilhadas (inclui a inicial) nunca se partem.
-        sprite = "unbreakable"
-    elif platform.player_mask & 1:
-        sprite = "default"
-    else:
-        return
-
-    screen.blit(_sprite_plataforma(sprite, platform_rect.size), platform_rect)
+    sprite = _sprite_plataforma(platform.sprite, platform_rect.size)
+    screen.blit(sprite, platform_rect)
 
 
 _seta_vitoria: pygame.Surface | None = None
@@ -677,13 +657,13 @@ def desenhar_scoreboard(
 def desenhar_controlos(
     screen: pygame.Surface,
     font: pygame.font.Font,
-    teclas: list[dict[str, int]],
-    celulas: list[tuple[int, str, pygame.Rect]],
-    a_mudar: tuple[int, str] | None,
+    teclas: dict[str, int],
+    celulas: list[tuple[str, pygame.Rect]],
+    a_mudar: str | None,
     buttons: list[tuple[pygame.Rect, str]],
     mensagem: str | None,
 ) -> None:
-    """Grelha jogador x ação com a tecla de cada um; a que está a mudar fica a amarelo."""
+    """Uma linha com a tecla de cada ação; a que está a mudar fica a amarelo."""
     limpar_ecra(screen)
     center_x = screen.get_width() // 2
     white = (240, 243, 250)
@@ -693,30 +673,24 @@ def desenhar_controlos(
     title = font.render("Controls", True, white)
     screen.blit(title, title.get_rect(center=(center_x, 55)))
 
-    for jogador, acao, rect in celulas:
-        if jogador == 0:
-            header = font.render(acao.capitalize(), True, grey)
-            screen.blit(header, header.get_rect(midbottom=(rect.centerx, rect.top - 10)))
-        if acao == "left":
-            pos = (rect.left - 150, rect.centery)
-            pygame.draw.circle(screen, PLAYER_COLORS[jogador], pos, 14)
-            label = font.render(f"Player {jogador + 1}", True, white)
-            screen.blit(label, label.get_rect(midleft=(pos[0] + 24, pos[1])))
+    for acao, rect in celulas:
+        header = font.render(acao.capitalize(), True, grey)
+        screen.blit(header, header.get_rect(midbottom=(rect.centerx, rect.top - 10)))
 
-        if a_mudar == (jogador, acao):
+        if a_mudar == acao:
             color, texto = (200, 160, 60), "..."
         else:
             color = (83, 210, 153) if rect.collidepoint(mouse) else (60, 110, 150)
-            texto = pygame.key.name(teclas[jogador][acao]).upper()
+            texto = pygame.key.name(teclas[acao]).upper()
         pygame.draw.rect(screen, color, rect, border_radius=10)
         text = font.render(texto, True, white)
         screen.blit(text, text.get_rect(center=rect.center))
 
     pad = font.render("Controller: stick/D-pad to move, A to dive, Start to pause", True, grey)
-    screen.blit(pad, pad.get_rect(center=(center_x, celulas[-1][2].bottom + 30)))
+    screen.blit(pad, pad.get_rect(center=(center_x, celulas[-1][1].bottom + 30)))
     if mensagem:
         error = font.render(mensagem, True, (255, 130, 130))
-        screen.blit(error, error.get_rect(center=(center_x, celulas[-1][2].bottom + 60)))
+        screen.blit(error, error.get_rect(center=(center_x, celulas[-1][1].bottom + 60)))
 
     for button, label in buttons:
         color = (83, 210, 153) if button.collidepoint(mouse) else (60, 75, 100)

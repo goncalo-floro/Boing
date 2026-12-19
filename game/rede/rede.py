@@ -18,7 +18,10 @@ class Rede:
     - Partida: o jogo na nossa sala (só recebe as mensagens dessa sala).
 
     O update() é chamado uma vez por frame pelo engine (Update Method).
+    Em local o motor usa a RedeLocal (Null Object), com a mesma interface.
     """
+
+    online = True
 
     def __init__(self) -> None:
         self.token = f"{random.getrandbits(32):08x}"

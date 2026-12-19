@@ -1,8 +1,8 @@
 # ProjetoTPJ
 
 Protótipo inicial de um plataformer feito com Pygame. Controla a bola
-com as setas ou com A/D: ela salta automaticamente ao aterrar e destrói a
-plataforma atingida.
+com A/D (S faz dive; as teclas mudam-se no menu **Controls**): ela salta
+automaticamente ao aterrar e destrói a plataforma atingida.
 
 ## Executar
 

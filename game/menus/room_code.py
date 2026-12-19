@@ -22,7 +22,6 @@ class RoomCodeState(Estado):
         self.field_rect = field_rects(engine.screen, 1)[0]
         self.error_message: str | None = None
         engine.input_handler = InputHandler(
-            [],
             engine,
             {"back_to_rooms": BackToRoomList(engine)},
         )
@@ -62,8 +61,6 @@ class RoomCodeState(Estado):
 
     def _try_join(self, dt: float) -> None:
         engine = self.engine
-        if engine.rede is None:
-            raise RuntimeError("Room code screen has no network connection.")
         # A sala pode ter mudado (ou desaparecido) desde que foi escolhida.
         sala = engine.rede.find_room(self.sala.room_id)
         if sala is None:

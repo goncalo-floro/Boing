@@ -1,6 +1,6 @@
 import pygame
 
-from game.input.command import BackToLobby, Quit, ResumeGame
+from game.input.command import BackToLobby, ResumeGame
 from game.input.input_handler import InputHandler
 from game.menus.estado import Estado
 from game.rendering.desenho import desenhar_pausa
@@ -15,15 +15,13 @@ class PauseState(Estado):
 
     def __init__(self, engine) -> None:
         super().__init__(engine)
-        self.frozen = not engine.online
+        self.frozen = not engine.rede.online
         # Handler próprio: o do PlayingState fica intacto para quando retomar.
         self.input_handler = InputHandler(
-            [],
             engine,
             {
                 "resume": ResumeGame(engine),
                 "back_to_lobby": BackToLobby(engine),
-                "quit": Quit(engine),
             },
         )
         self.buttons = (

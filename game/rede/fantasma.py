@@ -55,6 +55,9 @@ class Snapshot:
         seq, t, x, y, vx, vy, state, frozen = fields
         if state not in ESTADOS_POR_NOME:
             raise ValueError(f"unknown ball state: {state}")
+        for numero in (t, x, y, vx, vy):
+            if not math.isfinite(float(numero)):  # "nan" ou "inf"
+                raise ValueError(f"invalid number: {numero}")
         return Snapshot(
             int(seq),
             float(t),

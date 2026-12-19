@@ -14,7 +14,6 @@ from game.constantes import (
     VELOCITY_COLOR,
 )
 from game.entities.laser import Laser
-from game.entities.plataforma_inversa import PlataformaInversa
 from game.entities.plataforma_movivel import PlataformaMovivel
 
 
@@ -67,7 +66,7 @@ def desenhar_debug(
         else:
             pygame.draw.rect(screen, HITBOX_COLOR, rect, 1)
             # Só uma aresta colide: a de baixo na inversa, a de cima nas outras.
-            y = rect.bottom - 1 if isinstance(platform, PlataformaInversa) else rect.top
+            y = rect.bottom - 1 if platform.colide_por_baixo else rect.top
             pygame.draw.line(screen, EDGE_COLOR, (rect.left, y), (rect.right - 1, y), 3)
 
     ball = jogo.ball

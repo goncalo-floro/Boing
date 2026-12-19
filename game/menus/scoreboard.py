@@ -18,7 +18,6 @@ class ScoreboardState(Estado):
         if self.coins_earned:
             adicionar_moedas(self.coins_earned)
         engine.input_handler = InputHandler(
-            [],
             engine,
             {
                 "restart_online": RestartOnlineGame(engine),
@@ -29,7 +28,7 @@ class ScoreboardState(Estado):
 
     def _recompensa(self) -> int:
         rede = self.engine.rede
-        if rede is None or not rede.results:
+        if not rede.results:
             return 0
         lugares = [pid for pid, _ in rede.results]  # já vêm ordenados por tempo
         if rede.player_id not in lugares:
@@ -66,13 +65,11 @@ class ScoreboardState(Estado):
                 return
 
         # Quando alguém carrega "Play again", a Rede volta ao lobby.
-        if engine.rede is not None and not engine.rede.started:
+        if not engine.rede.started:
             engine.input_handler.execute("return_online", dt)
 
     def draw(self) -> None:
         engine = self.engine
-        if engine.rede is None:
-            raise RuntimeError("Online scoreboard has no network connection.")
         desenhar_scoreboard(
             engine.screen,
             engine.font,

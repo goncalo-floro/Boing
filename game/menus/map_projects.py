@@ -25,7 +25,6 @@ class MapProjectsState(Estado):
         self.scroll = 0
         self.error_message: str | None = None
         engine.input_handler = InputHandler(
-            [],
             engine,
             {
                 "new_project": NewMapProject(engine),

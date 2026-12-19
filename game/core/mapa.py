@@ -18,12 +18,22 @@ from game.constantes import (
     VICTORY_CODE,
 )
 from game.entities.laser import Laser
-from game.entities.plataforma_movivel import PlataformaMovivel
 from game.entities.plataforma import Plataforma
 from game.entities.plataforma_inicial import PlataformaInicial
 from game.entities.plataforma_inversa import PlataformaInversa
+from game.entities.plataforma_movivel import PlataformaMovivel
+from game.entities.plataforma_partivel import PlataformaPartivel
 from game.entities.plataforma_saltitante import PlataformaSaltitante
 from game.entities.plataforma_vitoria import PlataformaVitoria
+
+PLATAFORMAS_ESPECIAIS: dict[int, type[Plataforma]] = {
+    SHARED_PLATFORM_CODE: Plataforma,
+    START_PLATFORM_CODE: PlataformaInicial,
+    VICTORY_CODE: PlataformaVitoria,
+    LASER_CODE: Laser,
+    BOUNCY_PLATFORM_CODE: PlataformaSaltitante,
+    INVERTED_PLATFORM_CODE: PlataformaInversa,
+}
 
 
 @dataclass(frozen=True)
@@ -161,29 +171,14 @@ def ler_mapa(
             x = coluna * largura_celula + margem_plataforma
             y = deslocamento_y + linha * altura_celula
             largura = largura_celula - margem_plataforma * 2
-            if mascara == START_PLATFORM_CODE:
-                plataforma = PlataformaInicial(x, y, largura)
-            elif mascara == INVERTED_PLATFORM_CODE:
-                plataforma = PlataformaInversa(x, y, largura)
-            elif mascara == LASER_CODE:
-                plataforma = Laser(x, y, largura)
-            elif mascara == VICTORY_CODE:
-                plataforma = PlataformaVitoria(x, y, largura)
-            elif mascara == BOUNCY_PLATFORM_CODE:
-                plataforma = PlataformaSaltitante(x, y, largura)
-            elif mascara == MOVING_PLATFORM_CODE:
+            if mascara == MOVING_PLATFORM_CODE:
                 celulas_moveis.append((linha, coluna))
                 continue
+            classe = PLATAFORMAS_ESPECIAIS.get(mascara)
+            if classe is None:
+                plataformas.append(PlataformaPartivel(x, y, largura, mascara))
             else:
-                partilhada = mascara == SHARED_PLATFORM_CODE
-                plataforma = Plataforma(
-                    x,
-                    y,
-                    largura,
-                    15 if partilhada else mascara,
-                    shared=partilhada,
-                )
-            plataformas.append(plataforma)
+                plataformas.append(classe(x, y, largura))
 
     for caminho in _agrupar_caminhos_moveis(celulas_moveis):
         posicoes = [
@@ -203,14 +198,10 @@ def plataforma_de_inicio(plataformas: Sequence[Plataforma]) -> Plataforma:
 
     Usada pelo jogo e pelo editor de mapas, para os dois seguirem as mesmas regras.
     """
-    definidas = [p for p in plataformas if isinstance(p, PlataformaInicial)]
+    definidas = [p for p in plataformas if p.inicial]
     if len(definidas) > 1:
         raise ValueError("O mapa só pode ter uma plataforma inicial (-1).")
-    candidatas = definidas or [
-        p
-        for p in plataformas
-        if p.shared and not isinstance(p, (Laser, PlataformaVitoria))
-    ]
+    candidatas = definidas or [p for p in plataformas if p.pode_comecar]
     if not candidatas:
         raise ValueError("O mapa não tem uma plataforma comum para iniciar.")
     return max(candidatas, key=lambda p: p.y)

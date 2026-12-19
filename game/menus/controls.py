@@ -9,46 +9,41 @@ from game.rendering.desenho import desenhar_controlos
 CELL_WIDTH = 170
 CELL_HEIGHT = 48
 COLUMN_GAP = 190
-ROW_GAP = 62
-FIRST_ROW_TOP = 130
+ROW_TOP = 200
 
 
 class ControlsState(Estado):
-    """Teclas de cada jogador: clica-se numa e carrega-se na nova para a mudar."""
+    """Teclas do jogador: clica-se numa e carrega-se na nova para a mudar."""
 
     def __init__(self, engine) -> None:
         super().__init__(engine)
-        self.a_mudar: tuple[int, str] | None = None  # (jogador, ação) à espera de tecla
+        self.a_mudar: str | None = None  # ação à espera de tecla
         self.mensagem: str | None = None
         engine.input_handler = InputHandler(
-            [],
             engine,
             {"back_to_lobby": BackToLobby(engine)},
         )
 
-    def _celulas(self) -> list[tuple[int, str, pygame.Rect]]:
-        """Um botão por jogador e ação, numa grelha."""
-        primeira_coluna = self.engine.screen.get_width() // 2 - 115
+    def _celulas(self) -> list[tuple[str, pygame.Rect]]:
+        """Um botão por ação, numa linha centrada."""
+        centro = self.engine.screen.get_width() // 2
+        primeira_coluna = centro - COLUMN_GAP * (len(ACOES) - 1) // 2
         celulas = []
-        for jogador in range(len(self.engine.controlos.teclas)):
-            for coluna, acao in enumerate(ACOES):
-                rect = pygame.Rect(0, 0, CELL_WIDTH, CELL_HEIGHT)
-                rect.midtop = (
-                    primeira_coluna + coluna * COLUMN_GAP,
-                    FIRST_ROW_TOP + jogador * ROW_GAP,
-                )
-                celulas.append((jogador, acao, rect))
+        for coluna, acao in enumerate(ACOES):
+            rect = pygame.Rect(0, 0, CELL_WIDTH, CELL_HEIGHT)
+            rect.midtop = (primeira_coluna + coluna * COLUMN_GAP, ROW_TOP)
+            celulas.append((acao, rect))
         return celulas
 
     def _escolher_tecla(self, tecla: int) -> None:
-        jogador, acao = self.a_mudar
+        acao = self.a_mudar
         self.a_mudar = None
         if tecla == pygame.K_ESCAPE:
             return  # cancelado
         if tecla == pygame.K_r:
             self.mensagem = "R is used to restart the game"
             return
-        self.engine.controlos.mudar(jogador, acao, tecla)
+        self.engine.controlos.mudar(acao, tecla)
         self.engine.controlos.guardar()
 
     def _repor(self) -> None:
@@ -73,9 +68,9 @@ class ControlsState(Estado):
                 elif engine.create_room_button.collidepoint(event.pos):
                     self._repor()
                 else:
-                    for jogador, acao, rect in self._celulas():
+                    for acao, rect in self._celulas():
                         if rect.collidepoint(event.pos):
-                            self.a_mudar = (jogador, acao)
+                            self.a_mudar = acao
                             self.mensagem = None
                             break
             if engine.state is not self:
