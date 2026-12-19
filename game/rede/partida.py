@@ -1,3 +1,4 @@
+import math
 import random
 import time
 from collections.abc import Callable
@@ -74,6 +75,8 @@ class EmJogo(FasePartida):
     def keepalive(self, partida: "Partida") -> None:
         # Repetir o "start" cobre quem o perdeu e avisa quem chega que o jogo já começou.
         partida._send("start", f"{partida.seed:08x}", *partida.players)
+        if partida.token in partida.finish_times:
+            partida._send_fin()  # já chegámos: o tempo segue com o keepalive
 
     def on_bola(self, partida: "Partida", pid: int, snap: Snapshot) -> None:
         now = time.perf_counter()
@@ -88,7 +91,7 @@ class Fim(FasePartida):
     """Toda a gente chegou: estamos no scoreboard."""
 
     def keepalive(self, partida: "Partida") -> None:
-        partida._send("fin", f"{partida.finish_times[partida.token]:.2f}")
+        partida._send_fin()
 
     def on_hello(self, partida: "Partida", token: str) -> None:
         if token in partida.players:
@@ -126,6 +129,9 @@ class Partida:
         self._event: Snapshot | None = None
         self._repeats_left = 0
         self._shadow: ModeloBola | None = None
+        # Repetições do nosso "fin" que faltam e quando foi o último envio.
+        self._fin_repeats_left = 0
+        self._last_fin = 0.0
         self.reset()
 
     def reset(
@@ -186,6 +192,7 @@ class Partida:
             # há jogos antigos): escolhe-se um como quando o host sai.
             self._elect_host()
         self.fase.update(self, now)
+        self._repeat_fin(now)
         self._send_keepalive(now)
 
     def handle(self, msg: Mensagem, now: float) -> None:
@@ -265,9 +272,24 @@ class Partida:
             self._shadow.apply(snap)
 
     def send_finish(self, tempo: float) -> None:
-        # Enviado em cada frame depois de chegar, caso algum pacote se perca.
-        self.finish_times.setdefault(self.token, tempo)
+        """Chegámos ao fim. O jogo chama isto em cada frame, mas só a primeira
+        vez conta: o "fin" vai já e mais EVENT_REPEATS vezes, como os eventos
+        da bola, e depois segue com o keepalive."""
+        if self.token in self.finish_times:
+            return
+        self.finish_times[self.token] = tempo
+        self._fin_repeats_left = EVENT_REPEATS
+        self._last_fin = time.perf_counter()
+        self._send_fin()
+
+    def _send_fin(self) -> None:
         self._send("fin", f"{self.finish_times[self.token]:.2f}")
+
+    def _repeat_fin(self, now: float) -> None:
+        if self._fin_repeats_left and now - self._last_fin >= EVENT_REPEAT_INTERVAL:
+            self._fin_repeats_left -= 1
+            self._last_fin = now
+            self._send_fin()
 
     def restart(self) -> None:
         # Basta voltar ao lobby: o nosso "hello" faz os outros voltarem também.
@@ -283,6 +305,7 @@ class Partida:
         self.players = players
         self.seed = seed
         self.finish_times = {}
+        self._fin_repeats_left = 0
         self.player_id = players.index(self.token) + 1
         self.full = False
         self.fase = EmJogo()
@@ -297,6 +320,7 @@ class Partida:
         self.players: list[str] = []
         # token -> tempo de quem já chegou ao fim (eu incluído)
         self.finish_times: dict[str, float] = {}
+        self._fin_repeats_left = 0  # sem tempo nosso, não há "fin" a repetir
         # id -> fantasma da bola desse jogador
         self.others: dict[int, Fantasma] = {}
         # Classificação final [(id, tempo), ...]; None enquanto o jogo decorre.
@@ -392,4 +416,7 @@ class Partida:
         if token not in self.players:
             return
         (tempo,) = fields
-        self.finish_times.setdefault(token, float(tempo))
+        tempo = float(tempo)
+        if not math.isfinite(tempo):
+            return  # "nan" ou "inf" estragavam o scoreboard
+        self.finish_times.setdefault(token, tempo)
