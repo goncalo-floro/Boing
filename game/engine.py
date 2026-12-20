@@ -126,8 +126,14 @@ class EnginePygame:
         self.state.resume()
 
     def new_game(self, countdown: float = COUNTDOWN_SECONDS) -> None:
-        self.jogo = Jogo(self.map_path, countdown=countdown, seed=self.rede.seed)
-        if self.rede.player_id is not None:
+        player_id = self.rede.player_id
+        self.jogo = Jogo(
+            self.map_path,
+            countdown=countdown,
+            seed=self.rede.seed,
+            bit_jogador=1 << (player_id - 1) if player_id is not None else 1,
+        )
+        if player_id is not None:
             self.jogo.ball.color = PLAYER_COLORS[self.rede.player_id - 1]
 
     def start_online(self) -> None:
@@ -170,6 +176,7 @@ class EnginePygame:
                 platform,
                 self.jogo.camera_y,
                 self.jogo.camera_x,
+                self.jogo.bit_jogador,
             )
         for pid, fantasma in self.rede.others.items():
             if not fantasma.dead:
