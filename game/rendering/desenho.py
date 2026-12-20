@@ -49,9 +49,10 @@ def desenhar_plataforma(
     platform: Plataforma,
     camera_y: float,
     camera_x: float = 0.0,
+    bit_jogador: int = 1,
 ) -> None:
     # Partida, ou só de outros jogadores (as não partíveis existem para todos).
-    if platform.destroyed or not platform.player_mask & 1:
+    if platform.destroyed or not platform.player_mask & bit_jogador:
         return
 
     platform_rect = pygame.Rect(

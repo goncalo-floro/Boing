@@ -60,7 +60,7 @@ def desenhar_debug(
         if isinstance(platform, Laser):
             # O laser mata ao tocar em qualquer parte.
             pygame.draw.rect(screen, LASER_COLOR, rect, 2)
-        elif not platform.player_mask & 1:
+        elif not platform.player_mask & jogo.bit_jogador:
             # Plataforma de outro jogador: a bola local ignora-a.
             pygame.draw.rect(screen, IGNORED_COLOR, rect, 1)
         else:

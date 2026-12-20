@@ -23,7 +23,7 @@ class PlataformaPartivel(Plataforma):
         self.player_mask = player_mask
 
     def ao_aterrar(self, bola, jogo, topo: float) -> bool:
-        self.player_mask &= ~1
+        self.player_mask &= ~jogo.bit_jogador
         self.destroyed = self.player_mask == 0
         if bola.pierce():
             return False

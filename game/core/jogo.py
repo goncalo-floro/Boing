@@ -29,9 +29,12 @@ class Jogo:
         map_path: str | Path = DEFAULT_MAP_PATH,
         countdown: float = COUNTDOWN_SECONDS,
         seed: int | None = None,
+        bit_jogador: int = 1,
     ) -> None:
         """seed: semente da partida online, para as plataformas móveis
         começarem no mesmo sítio em todos os PCs. None em local."""
+        # Bit deste jogador na máscara das plataformas (1 em local).
+        self.bit_jogador = bit_jogador
         dados_mapa = carregar_dados_mapa(map_path)
         self.map_mode = dados_mapa.modo
         self.world_width = len(dados_mapa.celulas[0]) * MAP_CELL_WIDTH
@@ -109,7 +112,7 @@ class Jogo:
             for platform in active_platforms:
                 if not platform.colide_por_baixo:
                     continue
-                if not platform.player_mask & 1:
+                if not platform.player_mask & self.bit_jogador:
                     continue
                 # Alcance do círculo acima do centro sobre a aresta de baixo.
                 reach = alcance_vertical(
@@ -134,7 +137,7 @@ class Jogo:
             for platform in active_platforms:
                 if not platform.colide_por_cima:
                     continue
-                if not platform.player_mask & 1:
+                if not platform.player_mask & self.bit_jogador:
                     continue
                 # Alcance do círculo abaixo do centro sobre a aresta de cima
                 # (menor que o raio quando a bola apanha só o canto).
