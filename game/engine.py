@@ -152,9 +152,14 @@ class EnginePygame:
     def run(self) -> None:
         while self.running:
             self.frame_ms = self.clock.tick(FPS)
-            dt = min(self.frame_ms / 1000, 0.033)
+            tempo = min(self.frame_ms / 1000, 0.25)
             self.rede.update()
-            self.state.update(dt, self._ler_eventos())
+            eventos = self._ler_eventos()
+            while tempo > 0 and self.running:
+                dt = min(tempo, 0.033)
+                self.state.update(dt, eventos)
+                eventos = []  # os eventos só contam no primeiro passo
+                tempo -= dt
             self.state.draw()
             self.janela.apresentar()
 
